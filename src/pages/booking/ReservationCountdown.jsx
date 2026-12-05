@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components'
-import { BOOKING_BORDER_T, BOOKING_MUTED, BOOKING_TITLE_BLACK } from '../../constants/themeSurfaces'
 import { formatCountdownFromMs } from './bookingData'
 
 function ReservationCountdown({ deadlineMs }) {
@@ -21,27 +20,22 @@ function ReservationCountdown({ deadlineMs }) {
 
   return (
     <div
-      className={`mt-5 border-t pt-5 text-center ${BOOKING_BORDER_T}`}
+      className="cinema-reservation-timer"
       role="timer"
-      aria-live="polite"
       aria-label={expired ? 'Đã hết thời gian giữ ghế' : `Còn ${label} để thanh toán`}
     >
-      <p className={`flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider ${BOOKING_MUTED}`}>
-        <Icon name="timer" className="text-base" />
+      <p>
+        <Icon name="timer" aria-hidden="true" />
         Thời gian còn lại
       </p>
-      <p
-        className={`mt-2 font-mono text-4xl font-black tabular-nums tracking-wider ${
-          expired ? 'text-red-500 dark:text-red-400' : BOOKING_TITLE_BLACK
-        }`}
-      >
+      <strong data-expired={expired || undefined}>
         {label}
-      </p>
-      <p className={`mt-2 text-xs ${expired ? 'text-red-600 dark:text-red-400' : BOOKING_MUTED}`}>
+      </strong>
+      <span>
         {expired
           ? 'Đã hết thời gian giữ ghế. Vui lòng đặt vé lại.'
           : 'Hoàn tất thanh toán trước khi hết thời gian giữ ghế.'}
-      </p>
+      </span>
     </div>
   )
 }

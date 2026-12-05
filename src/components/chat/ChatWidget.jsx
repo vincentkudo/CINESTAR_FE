@@ -141,7 +141,7 @@ function ChatWidget() {
     <>
       {open && (
         <div
-          className="fixed bottom-24 right-4 z-[60] flex w-[min(100vw-2rem,380px)] flex-col overflow-hidden rounded-2xl border border-primary/30 bg-white shadow-2xl shadow-primary/20 dark:bg-background-dark"
+          className="cinema-chat-panel fixed bottom-24 right-4 z-[60] flex w-[min(100vw-2rem,380px)] flex-col overflow-hidden rounded-2xl border border-primary/30 bg-white shadow-2xl shadow-primary/20 dark:bg-background-dark"
           role="dialog"
           aria-label="Chat hỗ trợ CinemaStar"
         >
@@ -251,7 +251,7 @@ function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-4 right-4 z-[60] flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/30 bg-white text-primary shadow-lg shadow-primary/30 transition hover:scale-105 hover:border-primary/50 active:scale-95"
+        className="cinema-chat-launcher fixed bottom-4 right-4 z-[60] flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/30 bg-white text-primary shadow-lg shadow-primary/30 transition hover:scale-105 hover:border-primary/50 active:scale-95"
         aria-label={open ? 'Thu gọn chat' : 'Mở trợ lý AI CinemaStar'}
         aria-expanded={open}
       >

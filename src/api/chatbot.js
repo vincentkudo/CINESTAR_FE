@@ -1,31 +1,9 @@
 import { refreshAccessToken } from './auth'
+import { BACKEND_CHAT_URL } from './config/backendConfig'
 import {
   createAuthSessionExpiredError,
   redirectToLoginOnAuthFailure,
 } from '../utils/authSession'
-
-const explicitChatbotBase =
-  typeof import.meta !== 'undefined' && import.meta.env?.VITE_CHATBOT_BASE_URL
-
-const DEFAULT_CHATBOT_BASE =
-  typeof import.meta !== 'undefined' && import.meta.env?.DEV
-    ? '/chatbot'
-    : 'https://cinema-api.duckdns.org'
-
-/**
- * Mặc định:
- * - dev: đi qua Vite proxy `/chatbot` để browser gửi cookie same-origin
- * - prod: gọi trực tiếp chatbot service
- * Override bằng VITE_CHATBOT_BASE_URL (không có `/chat`).
- */
-function resolveChatUrl() {
-  const base =
-    typeof import.meta !== 'undefined' && import.meta.env?.DEV
-      ? DEFAULT_CHATBOT_BASE
-      : (explicitChatbotBase || DEFAULT_CHATBOT_BASE)
-  const normalizedBase = base.replace(/\/$/, '')
-  return `${normalizedBase}/chat`
-}
 
 function isUnauthorized(status, payload) {
   if (status === 401) return true
@@ -51,8 +29,6 @@ export function buildChatHistoryPayload(messages) {
 }
 
 async function postChat(question, { signal, history } = {}) {
-  const url = resolveChatUrl()
-
   const headers = { 'Content-Type': 'application/json' }
 
   const body = { question }
@@ -60,7 +36,7 @@ async function postChat(question, { signal, history } = {}) {
     body.history = history
   }
 
-  return fetch(url, {
+  return fetch(BACKEND_CHAT_URL, {
     method: 'POST',
     headers,
     credentials: 'include',

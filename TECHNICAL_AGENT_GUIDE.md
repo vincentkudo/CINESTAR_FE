@@ -1,0 +1,25 @@
+# Hướng dẫn kỹ thuật frontend CinemaStar
+
+## Đêm điện ảnh, bản đầu (2026-12-05)
+
+- `CinemaPage.jsx` và `cinemaPage.css` quản lý giao diện sáng/tối dùng chung cho trang phim, chọn ghế và các màn xác thực đã refactor. Mặc định theo thiết bị. Sau khi đổi bằng nút trên header, lựa chọn được lưu vào `cinemastar:color-theme`. Các route chưa cập nhật tiếp tục theo giao diện hệ thống.
+- `MovieList.jsx` và `MovieCard.jsx` dùng dữ liệu danh mục để hiển thị phim nổi bật, poster và bộ lọc. API tìm kiếm giữ HTTP QUERY và phân trang theo cursor. Yêu cầu tải thêm bị hủy khi bộ lọc thay đổi.
+- `SeatFoodSelection.jsx` dùng lại `HallLayoutForm.jsx` để chọn ghế. Chế độ đặt vé dùng nút native cho chuột, cảm ứng và bàn phím. Ghế có nhãn và ký hiệu theo trạng thái. Màn hẹp cuộn riêng lưới ghế. Nút tiếp tục dùng chung cho desktop và mobile, giữ cách ghi booking draft và chuyển sang thanh toán.
+- `CinemaAuthLayout.jsx` dùng chung bố cục cho `Login.jsx`, `Register.jsx` và `ForgotPassword.jsx`. Đăng ký và quên mật khẩu tiếp tục tới màn OTP hiện có. Đăng xuất tiếp tục gọi API từ `AppHeader.jsx`. Ảnh `public/assets/cinema-auditorium.jpg` được tạo cho phần xác thực và nén xuống khoảng 181 KB.
+- `npm run build` và `git diff --check` thành công. ESLint các file JSX đã đổi qua với rule prop-types tắt vì repo không dùng khai báo PropTypes nhất quán. Chromium kiểm tra bằng API giả lập, gồm đổi theme, tìm phim, chọn ghế, chuyển draft, đăng nhập/đăng xuất và chuyển tiếp OTP. Đã thử độ rộng 320, 390, 768 và 1440 px.
+- Chưa kiểm tra OAuth Google, email OTP, MoMo hoặc backend thật. Chưa triển khai bản refactor.
+
+## Đêm điện ảnh, tiếp tục luồng đặt vé (2026-12-05)
+
+- `VerifyOtp.jsx` dùng chung `CinemaAuthLayout.jsx`, giữ hai luồng đăng ký và đặt lại mật khẩu. Sáu ô OTP co theo chiều rộng và nhận mã dán hoặc tự điền ở ô đầu. Lỗi xác nhận hiển thị ngay trong form.
+- `MovieDetail.jsx` dùng chung `CinemaPage.jsx`, hiển thị poster, thông tin phim, trailer và đánh giá. CTA chuyển sang chọn suất theo đúng ID phim.
+- `CinemaBookingLayout.jsx` chia sẻ thanh tiến độ ở chọn suất, chọn ghế và thanh toán. `CinemaOrderSummary.jsx` chia sẻ tóm tắt, tổng tiền và nút chính với một nút dùng trên cả desktop và mobile. Ngày chiếu và sơ đồ ghế cuộn trong vùng riêng khi màn hẹp.
+- `src/api/payment.js` gửi `idempotencyKey` đã được màn thanh toán tạo, đúng trường UUID của backend. Khi thử lại cùng đơn và tùy chọn sau lỗi tạo phiên, màn thanh toán gửi cùng khóa.
+- Build, kiểm tra diff và lint các file đã đổi với cấu hình như bản đầu đều qua. Chromium chạy các luồng bằng API giả lập, gồm OTP đăng ký/đổi mật khẩu, chi tiết phim đến chọn suất/ghế và thử lại phiên MoMo. Đã kiểm tra tràn ngang ở 320, 390 và 768 px. Chưa gửi OTP hoặc tạo giao dịch MoMo thật, chưa deploy bản này.
+
+## Kết quả đặt vé, vé cá nhân và cấu hình gateway (2026-12-05)
+
+- `BookingResult.jsx`, `BookingDetail.jsx` và `BookingHistory.jsx` dùng chung `CinemaTicketStatus.jsx` và `bookingPresentation.js`. Hiển thị riêng thanh toán và trạng thái vé. Chỉ hiện mã đặt vé để vào rạp khi đã thu tiền và Booking trả `CONFIRMED`. Đơn hoàn tiền hoặc cần đối soát có nhãn riêng.
+- `useBookingUpdates.js` đọc Payment và Booking độc lập, giữ phản hồi đã xác minh gần nhất nếu một trong hai service tạm gián đoạn, rồi cập nhật đơn đang xử lý mỗi 5 giây. Vé của tôi kiểm tra thêm đơn gần nhất được lưu trong phiên của đúng tài khoản. Hai endpoint danh sách phía Booking vẫn có phạm vi riêng, nên dấu hiệu đơn vừa thanh toán trên thiết bị khác có thể chỉ xuất hiện sau khi Booking đồng bộ.
+- `VITE_CINEMA_API_BASE_URL` là biến công khai lúc build cho FE, dùng chung cho API, media và chatbot. Vite dùng backend đã cấu hình làm proxy khi chạy dev. Docker nhận biến qua build arg. `.env.local` được Git và Docker bỏ qua, còn `.env.example` chứa ví dụ.
+- Chromium với API giả lập đã kiểm tra Payment báo PAID trong lúc Booking lỗi, chuyển thành vé xác nhận khi Booking hồi phục, ẩn nút trả tiền/hủy trong lúc chờ cấp vé và hiển thị trạng thái hoàn tiền. Đã thử chiều rộng 320, 390, 768 px và chạy lại luồng đặt vé, OTP, MoMo giả lập. Build với host khác xác nhận không còn URL backend cũ gắn cứng vào mã nguồn FE.

@@ -21,7 +21,7 @@ function Input({
   return (
     <div className="space-y-2">
       {label ? (
-        <label className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+        <label htmlFor={props.id} className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
           {label}
         </label>
       ) : null}
@@ -57,9 +57,10 @@ function Input({
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
           >
-            <Icon name={showPassword ? 'visibility_off' : 'visibility'} className="text-xl" />
+            <Icon name={showPassword ? 'visibility_off' : 'visibility'} className="text-xl" aria-hidden="true" />
           </button>
         ) : null}
       </div>

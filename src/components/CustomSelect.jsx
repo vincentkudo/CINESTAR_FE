@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import Icon from './Icon'
 
 function CustomSelect({
@@ -13,6 +13,7 @@ function CustomSelect({
   disabled = false,
 }) {
   const [open, setOpen] = useState(false)
+  const controlId = useId()
   const containerRef = useRef(null)
 
   useEffect(() => {
@@ -49,7 +50,7 @@ function CustomSelect({
   return (
     <div className="space-y-2" ref={containerRef}>
       {label ? (
-        <label className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+        <label htmlFor={controlId} className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
           {label}
         </label>
       ) : null}
@@ -62,6 +63,8 @@ function CustomSelect({
         ) : null}
         <button
           type="button"
+          id={controlId}
+          aria-expanded={open}
           disabled={disabled}
           onClick={() => {
             if (!disabled) setOpen((prev) => !prev)
@@ -84,7 +87,7 @@ function CustomSelect({
         />
 
         {open ? (
-          <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
+          <div className="cinema-dropdown absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
             {options.length === 0 ? (
               <div className="px-4 py-2 text-sm text-slate-500 dark:text-slate-400">
                 Không có lựa chọn

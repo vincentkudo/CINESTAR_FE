@@ -4,20 +4,12 @@ import { createBookingAndResolve } from '../../api/booking'
 import { createPaymentSession, getPaymentSession, previewPromotion } from '../../api/payment'
 import { getCurrentUser, getUserById } from '../../api/user'
 import StaffCustomerSection from '../../components/booking/StaffCustomerSection'
-import { Button, CustomerRankBadge, Icon, Input, SearchableSelect, Text, useToast } from '../../components'
+import { CustomerRankBadge, Icon, Input, SearchableSelect, useToast } from '../../components'
 import { formatLoyaltyEarnRule } from '../../utils/customerRankDisplay'
 import { useBookingPromotionOptions } from '../../hooks/useBookingPromotionOptions'
-import {
-  BOOKING_BORDER_T,
-  BOOKING_CARD,
-  BOOKING_INPUT,
-  BOOKING_MUTED,
-  BOOKING_PANEL,
-  BOOKING_PANEL_SOFT,
-  BOOKING_TEXT,
-  BOOKING_TITLE_BLACK,
-} from '../../constants/themeSurfaces'
-import BookingLayout from './BookingLayout'
+import CinemaBookingLayout from './CinemaBookingLayout'
+import CinemaOrderSummary from './CinemaOrderSummary'
+import { resolveMediaUrl } from '../../utils/mediaUrl'
 import {
   BOOKING_DRAFT_STORAGE_KEY,
   BOOKING_RESULT_STORAGE_KEY,
@@ -30,6 +22,7 @@ import {
   getFilmTitle,
   isOperatorRole,
   isStaffSellMode,
+  readAuthUser,
   readAuthRole,
   enrichBookingWithPaymentSession,
   readJsonStorage,
@@ -276,7 +269,7 @@ function Payment() {
   })
 
   const filmTitle = showtime ? getFilmTitle(showtime) : MOVIE_FALLBACK.title
-  const poster = showtime ? getFilmPoster(showtime) : MOVIE_FALLBACK.poster
+  const poster = resolveMediaUrl(showtime ? getFilmPoster(showtime) : MOVIE_FALLBACK.poster)
   const showtimeTime = formatShowtimeTime(showtime?.startDateTime)
   const cinemaId = draft?.cinema?.id || draft?.showtime?.cinemaId || draft?.hall?.cinemaId
 
@@ -531,6 +524,7 @@ function Payment() {
         promotionCode: appliedPromotionCode || undefined,
       })
       writeJsonStorage(BOOKING_RESULT_STORAGE_KEY, {
+        ownerUserId: readAuthUser()?.id,
         booking: bookingForResult,
         paymentSession,
         context: mergeDraftWithPromotion(draft, {
@@ -543,7 +537,7 @@ function Payment() {
       removeJsonStorage(BOOKING_DRAFT_STORAGE_KEY)
       removeJsonStorage(attemptStorageKey)
       toast.success(staffSellMode ? 'Đã tạo đơn cho khách' : 'Đã giữ ghế. Vui lòng thanh toán.')
-      navigate(`/booking/result?bookingId=${booking.id}`)
+      navigate(appendStaffSellQuery(`/booking/result?bookingId=${booking.id}`, searchParams))
     } catch (e) {
       toast.error(e?.message || 'Đặt vé thất bại')
     } finally {
@@ -558,345 +552,170 @@ function Payment() {
     searchParams,
   )
 
-  const aside = (
-    <div className={`p-5 shadow-xl shadow-primary/10 ${BOOKING_PANEL}`}>
-      <Text variant="h3" className={`mb-5 text-xl ${BOOKING_TITLE_BLACK}`}>
-        Chi tiết đơn hàng
-      </Text>
-      <div className="flex gap-4">
-        <img alt={filmTitle} className="h-28 w-20 rounded-xl object-cover" src={poster} />
-        <div>
-          <p className={`font-black ${BOOKING_TITLE_BLACK}`}>{filmTitle}</p>
-          <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>{cinema?.name || 'Rạp chiếu'}</p>
-          <p className={`text-sm ${BOOKING_MUTED}`}>
-            {showtimeTime || '--:--'} · {hall?.name || 'Phòng chiếu'}
-          </p>
-        </div>
-      </div>
-
-      <div className={`mt-6 space-y-3 pt-5 text-sm ${BOOKING_BORDER_T}`}>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Ghế</span>
-          <span className={`font-bold ${BOOKING_TITLE_BLACK}`}>{selectedSeats.join(', ') || 'Chưa chọn'}</span>
-        </div>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Tiền vé</span>
-          <span>{formatCurrency(draft?.totals?.ticketTotal || 0)}</span>
-        </div>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Đồ ăn</span>
-          <span>{formatCurrency(draft?.totals?.foodTotal || 0)}</span>
-        </div>
-        {promotionDiscount > 0 ? (
-          <div className="flex justify-between text-emerald-400">
-            <span>Giảm giá KM</span>
-            <span>−{formatCurrency(promotionDiscount)}</span>
+  const orderRows = [
+    { label: 'Ghế', value: selectedSeats.join(', ') || 'Chưa chọn' },
+    { label: 'Tiền vé', value: formatCurrency(draft?.totals?.ticketTotal || 0) },
+    { label: 'Đồ ăn', value: formatCurrency(draft?.totals?.foodTotal || 0) },
+  ]
+  if (promotionDiscount > 0) {
+    orderRows.push({ label: 'Khuyến mãi', value: `−${formatCurrency(promotionDiscount)}`, tone: 'discount' })
+  }
+  if (loyaltyDiscount > 0) {
+    orderRows.push({
+      label: `${loyaltyPointsApplied.toLocaleString('vi-VN')} điểm thưởng`,
+      value: `−${formatCurrency(loyaltyDiscount)}`,
+      tone: 'discount',
+    })
+  }
+  const summary = draft && (
+    <CinemaOrderSummary
+      title="Chi tiết đơn hàng"
+      details={(
+        <div className="cinema-showtime cinema-order-showtime">
+          <img src={poster} alt="" width="64" height="84" />
+          <div>
+            <strong>{filmTitle}</strong>
+            <p>{cinema?.name || 'Rạp chiếu'}</p>
+            <p>{showtimeTime || '--:--'} · {hall?.name || 'Phòng chiếu'}</p>
           </div>
-        ) : null}
-        {loyaltyDiscount > 0 ? (
-          <div className="flex justify-between text-emerald-400">
-            <span>Điểm thưởng ({loyaltyPointsApplied.toLocaleString('vi-VN')} điểm)</span>
-            <span>−{formatCurrency(loyaltyDiscount)}</span>
-          </div>
-        ) : null}
-        {loyaltyPointsApplied > 0 ? (
-          <div className={`flex justify-between text-xs ${BOOKING_MUTED}`}>
-            <span>Dự kiến tích thêm</span>
-            <span>+{earnedPointsPreview.toLocaleString('vi-VN')} điểm</span>
-          </div>
-        ) : null}
-        <div className={`flex justify-between pt-4 text-lg font-black ${BOOKING_BORDER_T} ${BOOKING_TITLE_BLACK}`}>
-          <span>Cần thanh toán</span>
-          <span className="text-primary">{formatCurrency(total)}</span>
         </div>
-      </div>
-    </div>
+      )}
+      rows={orderRows}
+      total={total}
+      action={{
+        label: submitting
+          ? 'Đang tạo đơn…'
+          : staffSellMode ? 'Tạo đơn cho khách' : 'Tiếp tục với MoMo',
+        icon: 'lock',
+        disabled: submitting || applyingPromotion || ensuringPromotionBooking,
+        onClick: handleConfirmPayment,
+      }}
+    />
   )
 
   return (
-    <BookingLayout
-      eyebrow={staffSellMode ? 'Bán vé tại quầy' : 'Bước 03'}
-      title={staffSellMode ? 'Thanh toán cho khách' : 'Thanh Toán'}
-      subtitle={
-        staffSellMode
-          ? 'Nhập hoặc tra cứu khách, tạo đơn giữ ghế. Khách có thể quét MoMo QR hoặc staff xác nhận thanh toán tại quầy.'
-          : 'Hoàn tất giao dịch trong thời gian giữ ghế. Sau khi thanh toán thành công, vé điện tử sẽ được gửi về tài khoản của bạn.'
-      }
-      aside={aside}
-    >
-      <div className="space-y-8">
-        {!draft ? (
-          <section className="rounded-3xl border border-red-500/20 bg-red-500/10 p-5 text-red-200 md:p-8">
-            Chưa có thông tin đặt vé.{' '}
-            <Link
-              to={staffSellMode ? '/booking/showtimes?staffSell=1' : '/booking/showtimes'}
-              className="font-bold text-primary hover:underline"
-            >
-              Chọn suất chiếu
-            </Link>
-          </section>
-        ) : null}
+    <CinemaBookingLayout title={staffSellMode ? 'Thanh toán cho khách' : 'Thanh toán'}
+      counterSale={staffSellMode} backTo={draft ? backToSeatsUrl : undefined}
+      backLabel="Chọn ghế" aside={summary}>
+      {!draft ? (
+        <div className="cinema-panel cinema-empty" role="status">
+          <p>Chưa có thông tin đặt vé.</p>
+          <Link to={staffSellMode ? '/booking/showtimes?staffSell=1' : '/booking/showtimes'} className="cinema-secondary-action">
+            Chọn suất chiếu
+          </Link>
+        </div>
+      ) : (
+        <>
+          {staffSellMode ? (
+            <StaffCustomerSection
+              customerInfo={customerInfo}
+              onCustomerInfoChange={handleStaffCustomerInfoChange}
+              onCustomerIdChange={handleStaffCustomerIdChange}
+              disabled={submitting || applyingPromotion}
+            />
+          ) : (
+            <section className="cinema-panel cinema-step-panel" aria-labelledby="checkout-customer-title">
+              <h2 id="checkout-customer-title" className="cinema-section-title">Thông tin khách hàng</h2>
+              <div className="cinema-checkout-fields">
+                <Input id="checkout-name" name="fullName" label="Họ và tên" autoComplete="name"
+                  value={customerInfo.fullName} onChange={(event) => updateCustomerInfo('fullName', event.target.value)}
+                  placeholder="Nguyễn Văn A" />
+                <Input id="checkout-email" name="email" label="Email" type="email" autoComplete="email"
+                  value={customerInfo.email} onChange={(event) => updateCustomerInfo('email', event.target.value)}
+                  placeholder="email@example.com" />
+                <Input id="checkout-phone" name="phone" label="Số điện thoại" type="tel" autoComplete="tel"
+                  value={customerInfo.phone} onChange={(event) => updateCustomerInfo('phone', event.target.value)}
+                  placeholder="0900000000" />
+              </div>
+            </section>
+          )}
 
-        {staffSellMode ? (
-          <StaffCustomerSection
-            customerInfo={customerInfo}
-            customerId={customerId}
-            onCustomerInfoChange={handleStaffCustomerInfoChange}
-            onCustomerIdChange={handleStaffCustomerIdChange}
-            disabled={submitting || applyingPromotion}
-          />
-        ) : (
-          <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-            <div className="mb-8">
-              <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-                Thông tin khách hàng
-              </Text>
-              <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>
-                Hệ thống yêu cầu họ tên, email và số điện thoại để giữ ghế.
-              </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              <Input
-                label="Họ và tên"
-                value={customerInfo.fullName}
-                onChange={(e) => updateCustomerInfo('fullName', e.target.value)}
-                placeholder="Nguyen Van A"
-                icon="person"
+          {!staffSellMode && (
+            <section className="cinema-panel cinema-step-panel" aria-labelledby="checkout-promotion-title">
+              <h2 id="checkout-promotion-title" className="cinema-section-title">Khuyến mãi</h2>
+              <p className="cinema-muted">Khi mở danh sách mã, hệ thống sẽ tạo đơn giữ ghế.</p>
+              <SearchableSelect
+                label="Mã khuyến mãi"
+                name="paymentPromotionId"
+                value={selectedPromotionId}
+                onChange={handlePromotionSelect}
+                options={promotionOptions}
+                placeholder="Chọn mã khuyến mãi"
+                searchPlaceholder="Tìm mã hoặc tên…"
+                icon="sell"
+                disabled={applyingPromotion || submitting || ensuringPromotionBooking}
+                serverSearch
+                onSearchChange={onPromotionSearchChange}
+                onLoadMore={onPromotionLoadMore}
+                hasMore={promotionHasMore}
+                loading={promotionOptionsLoading || ensuringPromotionBooking}
+                loadingMore={promotionLoadingMore}
+                onOpen={ensureBookingForPromotions}
               />
-              <Input
-                label="Email"
-                type="email"
-                value={customerInfo.email}
-                onChange={(e) => updateCustomerInfo('email', e.target.value)}
-                placeholder="email@example.com"
-                icon="mail"
-              />
-              <Input
-                label="Số điện thoại"
-                value={customerInfo.phone}
-                onChange={(e) => updateCustomerInfo('phone', e.target.value)}
-                placeholder="0900000000"
-                icon="phone"
-              />
-            </div>
-          </section>
-        )}
+              <div className="cinema-step-actions cinema-step-actions--inline">
+                <button type="button" className="cinema-secondary-action"
+                  disabled={applyingPromotion || submitting || !selectedPromotionId} onClick={handleApplyPromotion}>
+                  {applyingPromotion ? 'Đang kiểm tra…' : 'Áp dụng'}
+                </button>
+                <button type="button" className="cinema-secondary-action"
+                  disabled={applyingPromotion || submitting || (!selectedPromotionId && !appliedPromotionCode)} onClick={handleClearPromotion}>
+                  Bỏ mã
+                </button>
+              </div>
+            </section>
+          )}
 
-        {!staffSellMode ? (
-          <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-            <div className="mb-6 flex items-end justify-between gap-4">
-              <div>
-                <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-                  Mã khuyến mãi
-                </Text>
-                <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>
-                  Chọn mã khuyến mãi áp dụng cho đơn (theo rạp/phim). Mở danh sách sẽ tạo đơn giữ ghế trước.
-                </p>
+          {canUseLoyaltyPoints && (
+            <section className="cinema-panel cinema-step-panel" aria-labelledby="checkout-loyalty-title">
+              <h2 id="checkout-loyalty-title" className="cinema-section-title">Điểm thưởng</h2>
+              <p className="cinema-muted">1 điểm = 1đ giảm giá · {formatLoyaltyEarnRule(customerRankProfile)}</p>
+              <div className="cinema-box-note">
+                <p>Số dư: <strong>{loadingLoyaltyPoints ? 'Đang tải…' : `${availableLoyaltyPoints.toLocaleString('vi-VN')} điểm`}</strong></p>
+                {!loadingLoyaltyPoints && customerRankProfile && <CustomerRankBadge rank={customerRankProfile} size="sm" showCode />}
+                {!loadingLoyaltyPoints && maxRedeemablePoints > 0 && (
+                  <p className="cinema-muted">Dùng tối đa {maxRedeemablePoints.toLocaleString('vi-VN')} điểm cho đơn này.</p>
+                )}
               </div>
-              <Icon name="sell" className="text-4xl text-primary" />
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
-                <SearchableSelect
-                  label="Mã khuyến mãi"
-                  name="paymentPromotionId"
-                  value={selectedPromotionId}
-                  onChange={handlePromotionSelect}
-                  options={promotionOptions}
-                  placeholder="Chọn mã khuyến mãi"
-                  searchPlaceholder="Tìm mã hoặc tên..."
-                  icon="sell"
-                  disabled={applyingPromotion || submitting || ensuringPromotionBooking}
-                  serverSearch
-                  onSearchChange={onPromotionSearchChange}
-                  onLoadMore={onPromotionLoadMore}
-                  hasMore={promotionHasMore}
-                  loading={promotionOptionsLoading || ensuringPromotionBooking}
-                  loadingMore={promotionLoadingMore}
-                  onOpen={ensureBookingForPromotions}
-                  className={BOOKING_INPUT}
-                />
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-[50px] min-w-[7.5rem] shrink-0 rounded-lg px-5 py-0 text-sm"
-                  disabled={applyingPromotion || submitting || !selectedPromotionId}
-                  onClick={handleApplyPromotion}
-                >
-                  <Icon name="check_circle" />
-                  {applyingPromotion ? 'Đang kiểm tra...' : 'Áp dụng'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-[50px] min-w-[7.5rem] shrink-0 rounded-lg px-5 py-0 text-sm"
-                  disabled={
-                    applyingPromotion ||
-                    submitting ||
-                    (!selectedPromotionId && !appliedPromotionCode)
-                  }
-                  onClick={handleClearPromotion}
-                >
-                  <Icon name="close" />
-                  {applyingPromotion ? 'Đang xử lý...' : 'Bỏ mã'}
-                </Button>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {canUseLoyaltyPoints ? (
-          <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-            <div className="mb-6 flex items-end justify-between gap-4">
-              <div>
-                <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-                  Điểm thưởng
-                </Text>
-                <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>
-                  1 điểm = 1đ giảm giá · {formatLoyaltyEarnRule(customerRankProfile)}
-                </p>
-              </div>
-              <Icon name="loyalty" className="text-4xl text-primary" />
-            </div>
-            <div className={`mb-4 px-4 py-3 text-sm ${BOOKING_CARD} ${BOOKING_TEXT}`}>
-              Số dư:{' '}
-              <span className={`font-bold ${BOOKING_TITLE_BLACK}`}>
-                {loadingLoyaltyPoints
-                  ? 'Đang tải...'
-                  : `${availableLoyaltyPoints.toLocaleString('vi-VN')} điểm`}
-              </span>
-              {!loadingLoyaltyPoints && customerRankProfile ? (
-                <div className={`mt-3 pt-3 ${BOOKING_BORDER_T}`}>
-                  <CustomerRankBadge rank={customerRankProfile} size="sm" showCode />
-                </div>
-              ) : null}
-              {!loadingLoyaltyPoints && maxRedeemablePoints > 0 ? (
-                <span className="text-slate-500">
-                  {' '}
-                  · Dùng tối đa {maxRedeemablePoints.toLocaleString('vi-VN')} điểm cho đơn này
-                </span>
-              ) : null}
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
+              <div className="cinema-inline-input">
                 <Input
+                  id="checkout-loyalty-points"
                   label="Số điểm muốn dùng"
                   name="loyaltyPointsInput"
-                  type="text"
                   inputMode="numeric"
                   value={loyaltyPointsInput}
                   onChange={handleLoyaltyPointsChange}
                   placeholder="0"
-                  icon="loyalty"
-                  disabled={
-                    submitting ||
-                    applyingPromotion ||
-                    loadingLoyaltyPoints ||
-                    maxRedeemablePoints <= 0
-                  }
+                  disabled={submitting || applyingPromotion || loadingLoyaltyPoints || maxRedeemablePoints <= 0}
                 />
+                <button type="button" className="cinema-secondary-action"
+                  disabled={submitting || applyingPromotion || loadingLoyaltyPoints || maxRedeemablePoints <= 0}
+                  onClick={handleUseMaxLoyaltyPoints}>
+                  Dùng tối đa
+                </button>
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-[50px] shrink-0 rounded-lg px-5 py-0 text-sm"
-                disabled={
-                  submitting ||
-                  applyingPromotion ||
-                  loadingLoyaltyPoints ||
-                  maxRedeemablePoints <= 0
-                }
-                onClick={handleUseMaxLoyaltyPoints}
-              >
-                Dùng tối đa
-              </Button>
+              {loyaltyPointsApplied > 0 && (
+                <p className="cinema-summary-discount">
+                  Giảm {formatCurrency(loyaltyDiscount)} · Dự kiến tích {earnedPointsPreview.toLocaleString('vi-VN')} điểm.
+                </p>
+              )}
+            </section>
+          )}
+
+          <section className="cinema-panel cinema-step-panel" aria-labelledby="checkout-method-title">
+            <h2 id="checkout-method-title" className="cinema-section-title">Phương thức thanh toán</h2>
+            <div className="cinema-box-note cinema-payment-method">
+              <Icon name={MOMO_PAYMENT_METHOD.icon} aria-hidden="true" />
+              <div>
+                <strong>{MOMO_PAYMENT_METHOD.label}</strong>
+                <p className="cinema-muted">{staffSellMode
+                  ? 'Khách quét mã MoMo hoặc nhân viên xác nhận thanh toán tại quầy trên màn kết quả.'
+                  : 'Tiếp tục để tạo phiên MoMo. Bạn sẽ thấy mã QR hoặc liên kết thanh toán ở màn tiếp theo.'}</p>
+              </div>
             </div>
-            {loyaltyPointsApplied > 0 ? (
-              <p className="mt-3 text-sm text-emerald-400">
-                Giảm {formatCurrency(loyaltyDiscount)} · Dự kiến tích {earnedPointsPreview.toLocaleString('vi-VN')}{' '}
-                điểm sau khi thanh toán thành công
-              </p>
-            ) : null}
           </section>
-        ) : null}
-
-        <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-                Phương thức thanh toán
-              </Text>
-              <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>
-                {staffSellMode
-                  ? 'Khách quét MoMo QR hoặc staff xác nhận tiền mặt/chuyển khoản tại quầy trên trang kết quả.'
-                  : `Thanh toán qua ${MOMO_PAYMENT_METHOD.label}.`}
-              </p>
-            </div>
-            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-red-500/10 px-4 py-2 text-sm font-bold text-red-300">
-              <Icon name="timer" className="text-lg" />
-              Giữ ghế sau khi đặt vé
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 rounded-2xl border border-primary/30 bg-primary/10 p-5">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20 text-primary">
-              <Icon name={MOMO_PAYMENT_METHOD.icon} className="text-3xl" />
-            </span>
-            <div>
-              <h3 className={`text-lg ${BOOKING_TITLE_BLACK}`}>{MOMO_PAYMENT_METHOD.label}</h3>
-              <p className={`mt-2 text-sm leading-6 ${BOOKING_MUTED}`}>{MOMO_PAYMENT_METHOD.description}</p>
-            </div>
-          </div>
-        </section>
-
-        <section className={`p-5 md:p-8 ${BOOKING_PANEL_SOFT}`}>
-          <div className="space-y-5">
-            <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-              {MOMO_PAYMENT_METHOD.label}
-            </Text>
-            <p className={BOOKING_MUTED}>
-              Sau khi xác nhận, hệ thống tạo phiên thanh toán và chuyển bạn tới trang kết quả để hoàn tất
-              giao dịch.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className={`p-4 ${BOOKING_CARD}`}>
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">Phương thức</p>
-                <p className={`mt-2 font-bold ${BOOKING_TITLE_BLACK}`}>{MOMO_PAYMENT_METHOD.label}</p>
-              </div>
-              <div className={`p-4 ${BOOKING_CARD}`}>
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">Số tiền</p>
-                <p className={`mt-2 font-bold ${BOOKING_TITLE_BLACK}`}>{formatCurrency(total)}</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <Link to={backToSeatsUrl}>
-            <Button variant="secondary" className="w-full rounded-full px-8 sm:w-auto">
-              <Icon name="arrow_back" />
-              Quay lại
-            </Button>
-          </Link>
-          <Button
-            className="w-full rounded-full px-8 sm:w-auto"
-            disabled={submitting || !draft}
-            onClick={handleConfirmPayment}
-          >
-            {submitting
-              ? staffSellMode
-                ? 'Đang tạo đơn...'
-                : 'Đang đặt vé...'
-              : staffSellMode
-                ? 'Tạo đơn & thanh toán'
-                : 'Xác nhận thanh toán'}
-            <Icon name="lock" />
-          </Button>
-        </div>
-      </div>
-    </BookingLayout>
+        </>
+      )}
+    </CinemaBookingLayout>
   )
 }
 

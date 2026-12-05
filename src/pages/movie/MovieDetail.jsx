@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AppHeader, AppFooter, Icon, Text, Button, useToast } from '../../components'
+import { Icon, useToast } from '../../components'
+import CinemaPage from '../../components/layout/CinemaPage'
 import FilmReviewSection from '../../components/review/FilmReviewSection'
-import StarRating from '../../components/review/StarRating'
 import { getFilmById } from '../../api/film'
 import { AGE_RATING_META } from '../../constants/ageRatingMeta'
 import { MOVIE_STATUS_OPTIONS } from '../../constants/movieStatusOptions'
-import { PAGE_MAIN, PAGE_SHELL } from '../../constants/pageLayout'
 import { isCustomerRole, readCurrentUserRole } from '../../constants/userRoleLabels'
 import {
   getYoutubeEmbedUrl,
@@ -50,6 +49,7 @@ function MovieDetail() {
     ;(async () => {
       try {
         setLoading(true)
+        setMovie(null)
         const data = await getFilmById(id, { signal: ac.signal })
         if (!cancelled) {
           setMovie(data || null)
@@ -84,38 +84,11 @@ function MovieDetail() {
   const trailerVideoUrl = isDirectVideoUrl(trailerUrl) ? resolveMediaUrl(trailerUrl) : ''
   const role = readCurrentUserRole()
   const showBookButton = !role || isCustomerRole(role)
-  const posterRef = useRef(null)
-  const [heroHeight, setHeroHeight] = useState(null)
-
-  const showRatingSummary =
-    Number(movie?.reviewCount) > 0 || Number(movie?.averageRating) > 0
+  const showRatingSummary = Number(movie?.reviewCount) > 0 || Number(movie?.averageRating) > 0
 
   useEffect(() => {
-    const node = posterRef.current
-    if (!node) {
-      setHeroHeight(null)
-      return undefined
-    }
-
-    const update = () => {
-      const isLg = window.matchMedia('(min-width: 1024px)').matches
-      if (!isLg) {
-        setHeroHeight(null)
-        return
-      }
-      setHeroHeight(node.offsetHeight > 0 ? node.offsetHeight : null)
-    }
-
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(node)
-    window.addEventListener('resize', update)
-
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', update)
-    }
-  }, [movie, loading, poster])
+    document.title = movie?.title ? `${movie.title} - CinemaStar` : 'Chi tiết phim - CinemaStar'
+  }, [movie?.title])
 
   const reloadFilm = useCallback(async () => {
     if (!id) return
@@ -127,255 +100,126 @@ function MovieDetail() {
     }
   }, [id])
 
+  const facts = [
+    ['Đạo diễn', movie?.director],
+    ['Thể loại', typesLabel],
+    ['Thời lượng', movie?.duration != null ? `${movie.duration} phút` : null],
+    ['Khởi chiếu', formatDate(movie?.releaseDate)],
+    ['Quốc gia', movie?.country],
+    ['Ngôn ngữ', movie?.language],
+    ['Phân loại', ageMeta.text],
+  ]
+
   return (
-    <div className={PAGE_SHELL}>
-      <AppHeader />
+    <CinemaPage>
+      <main id="cinema-content" className="cinema-content cinema-detail" tabIndex={-1}>
+        <Link className="cinema-back-link" to="/movies">
+          <Icon name="arrow_back" aria-hidden="true" /> Danh sách phim
+        </Link>
+        {loading && <p className="cinema-panel cinema-empty" role="status">Đang tải thông tin phim…</p>}
+        {!loading && !movie && <p className="cinema-panel cinema-empty" role="alert">Không tìm thấy thông tin phim.</p>}
 
-      <main className={PAGE_MAIN}>
-        {loading && (
-          <div className="mb-6 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
-            Đang tải thông tin phim...
-          </div>
-        )}
-
-        {!loading && !movie && (
-          <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-500">
-            Không tìm thấy thông tin phim.
-          </div>
-        )}
-
-        <div className="@container">
-          <div className="mb-12 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-12 lg:items-start">
-            {/* Movie Poster — lg: căn đỉnh với tiêu đề, đáy với video */}
-            <div className="mx-auto w-full max-w-md lg:col-span-4 lg:row-start-1 lg:max-w-none @[480px]:max-w-md">
-              <div
-                ref={posterRef}
-                className="group relative aspect-[2/3] overflow-hidden rounded-xl shadow-2xl shadow-primary/20"
-              >
-                <img
-                  alt={movie?.title || 'Movie Poster'}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  src={poster}
-                />
-                <div className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                  {statusLabel}
-                </div>
-              </div>
-            </div>
-
-            {/* Tiêu đề + trailer — chiều cao khớp poster để căn đỉnh/đáy ổn định */}
-            <div
-              className="flex min-h-0 flex-col gap-4 lg:col-span-8 lg:col-start-5 lg:row-start-1"
-              style={heroHeight ? { height: heroHeight } : undefined}
-            >
-              <div className="flex shrink-0 flex-col gap-2">
-                <Text
-                  variant="h1"
-                  className="text-4xl font-black tracking-tight text-slate-900 dark:text-white md:text-6xl"
-                >
-                  {movie?.title || '—'}
-                </Text>
-                <Text variant="body" className="text-lg font-medium text-slate-600 dark:text-slate-400">
-                  {movie?.director
-                    ? `Đạo diễn: ${movie.director}`
-                    : 'Thông tin đạo diễn đang cập nhật.'}
-                </Text>
-              </div>
-
-              <div className="flex min-h-0 flex-1 flex-col justify-end">
-                <div className="relative aspect-video overflow-hidden rounded-xl bg-black shadow-xl">
-                  {trailerVideoUrl ? (
-                    <video
-                      key={trailerVideoUrl}
-                      src={trailerVideoUrl}
-                      controls
-                      className="h-full w-full object-contain"
-                      preload="metadata"
-                    />
-                  ) : trailerEmbedUrl ? (
-                    <iframe
-                      src={trailerEmbedUrl}
-                      title={`Trailer ${movie?.title || ''}`}
-                      className="h-full w-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <div
-                      className="flex h-full w-full items-center justify-center bg-cover bg-center"
-                      style={{ backgroundImage: `url('${poster}')` }}
-                    >
-                      <span className="rounded-full bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-widest text-white">
-                        Chưa có trailer
-                      </span>
-                    </div>
+        {!loading && movie && (
+          <>
+            <section className="cinema-panel cinema-detail-header" aria-labelledby="cinema-detail-title">
+              <img className="cinema-detail-poster" alt="" src={poster} width="320" height="480" fetchPriority="high" />
+              <div className="cinema-detail-intro">
+                {statusLabel !== '—' && <p className="cinema-detail-status">{statusLabel}</p>}
+                <h1 id="cinema-detail-title" className="cinema-page-title">{movie.title}</h1>
+                <ul className="cinema-detail-tags">
+                  {ageMeta.short !== '—' && <li>{ageMeta.short}</li>}
+                  {movie.duration != null && <li>{movie.duration} phút</li>}
+                  {typesLabel !== '—' && <li>{typesLabel}</li>}
+                </ul>
+                {showRatingSummary && (
+                  <p className="cinema-detail-rating">
+                    <Icon name="star" aria-hidden="true" />
+                    <strong>{formatReviewRating(movie.averageRating)}</strong>
+                    <span>({formatReviewCount(movie.reviewCount)} đánh giá)</span>
+                  </p>
+                )}
+                <p className="cinema-detail-description">{movie.description || 'Nội dung phim đang được cập nhật.'}</p>
+                <div className="cinema-detail-actions">
+                  {showBookButton && (
+                    <Link className="cinema-action" to={`/booking/showtimes?filmId=${id}`}>
+                      Xem suất chiếu <Icon name="arrow_forward" aria-hidden="true" />
+                    </Link>
+                  )}
+                  {(trailerVideoUrl || trailerEmbedUrl) && (
+                    <a href="#cinema-trailer" className="cinema-secondary-action">Xem trailer</a>
                   )}
                 </div>
               </div>
-            </div>
+            </section>
 
-            {showRatingSummary ? (
-              <div className="flex flex-wrap items-center gap-2 lg:col-span-8 lg:col-start-5 lg:row-start-2">
-                <StarRating value={Number(movie?.averageRating) || 0} size="sm" />
-                <span className="font-bold tabular-nums text-slate-900 dark:text-white">
-                  {formatReviewRating(movie?.averageRating)}
-                </span>
-                <span className="text-sm text-slate-500 dark:text-slate-400">
-                  ({formatReviewCount(movie?.reviewCount)} đánh giá)
-                </span>
-              </div>
-            ) : null}
-
-            {showBookButton ? (
-              <div
-                className={`flex flex-wrap gap-4 lg:col-span-8 lg:col-start-5 ${
-                  showRatingSummary ? 'lg:row-start-3' : 'lg:row-start-2'
-                }`}
-              >
-                <Link to={`/booking/showtimes?filmId=${id}`} className="flex-1 sm:flex-none">
-                  <Button className="flex w-full min-w-[200px] items-center justify-center gap-2 rounded-xl px-8 py-4">
-                    <Icon name="confirmation_number" />
-                    Đặt vé ngay
-                  </Button>
-                </Link>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Movie Details Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 mt-16">
-          <div className="lg:col-span-2">
-            <h3 className="text-2xl font-bold mb-6 flex items-center gap-2">
-              <span className="w-2 h-8 bg-primary rounded-full" />
-              Thông tin chi tiết
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-8 gap-x-4 glass-panel p-8 rounded-2xl">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Đạo diễn
-                </span>
-                <span className="text-lg font-medium">{movie?.director || '—'}</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Thể loại
-                </span>
-                <span className="text-lg font-medium">{typesLabel}</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Thời lượng
-                </span>
-                <span className="text-lg font-medium">
-                  {movie?.duration != null ? `${movie.duration} phút` : '—'}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Khởi chiếu
-                </span>
-                <span className="text-lg font-medium">{formatDate(movie?.releaseDate)}</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Quốc gia
-                </span>
-                <span className="text-lg font-medium">{movie?.country || '—'}</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Ngôn ngữ
-                </span>
-                <span className="text-lg font-medium">{movie?.language || '—'}</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Độ tuổi
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="bg-red-600 text-white text-xs font-black px-2 py-0.5 rounded">
-                    {ageMeta.short}
-                  </span>
-                  <span className="text-sm">{ageMeta.text}</span>
+            {(trailerVideoUrl || trailerEmbedUrl) && (
+              <section className="cinema-detail-block" id="cinema-trailer" aria-labelledby="cinema-trailer-title">
+                <h2 id="cinema-trailer-title" className="cinema-section-title">Trailer</h2>
+                <div className="cinema-trailer-player">
+                  {trailerVideoUrl ? (
+                    <video key={trailerVideoUrl} src={trailerVideoUrl} controls playsInline preload="metadata" aria-label={`Trailer ${movie.title}`} />
+                  ) : (
+                    <iframe
+                      src={trailerEmbedUrl}
+                      title={`Trailer ${movie.title}`}
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  )}
                 </div>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold uppercase tracking-widest text-primary/70">
-                  Trạng thái
-                </span>
-                <span className="text-primary font-bold">{statusLabel}</span>
-              </div>
-            </div>
+              </section>
+            )}
 
-            <div className="mt-12">
-              <h3 className="text-2xl font-bold mb-4 flex items-center gap-2">
-                <span className="w-2 h-8 bg-primary rounded-full" />
-                Nội dung phim
-              </h3>
-              <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-lg">
-                {movie?.description || 'Nội dung phim đang được cập nhật.'}
-              </p>
-            </div>
-          </div>
-
-          {/* Cast Section */}
-          <div className="lg:col-span-1">
-            <h3 className="text-2xl font-bold mb-6 flex items-center gap-2">
-              <span className="w-2 h-8 bg-primary rounded-full" />
-              Diễn viên
-            </h3>
-            <div className="flex flex-col gap-4">
-              {actorList.length > 0 ? (
-                actorList.map((actor) => {
-                  const avatar = resolveMediaUrl(actor.avatarUrl)
-                  const meta = [actor.birthYear, actor.hometown].filter(Boolean).join(' · ')
-                  return (
-                    <div key={actor.id || actor.name} className="flex items-center gap-4 glass-panel p-4 rounded-xl">
-                      {avatar ? (
-                        <img
-                          src={avatar}
-                          alt={actor.name}
-                          className="size-14 rounded-full object-cover border-2 border-primary/30"
-                        />
-                      ) : (
-                        <div className="size-14 rounded-full bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/30">
-                          <Icon name="person" className="text-3xl" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">{actor.name}</p>
-                        {meta ? (
-                          <p className="text-sm text-slate-500 dark:text-slate-400">{meta}</p>
-                        ) : null}
-                      </div>
+            <div className="cinema-detail-columns cinema-detail-block">
+              <section className="cinema-panel cinema-detail-data" aria-labelledby="cinema-film-facts">
+                <h2 id="cinema-film-facts" className="cinema-section-title">Thông tin phim</h2>
+                <dl>
+                  {facts.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value || '—'}</dd>
                     </div>
-                  )
-                })
-              ) : (
-                <div className="glass-panel p-4 rounded-xl text-sm text-slate-500 dark:text-slate-400">
-                  Chưa có thông tin diễn viên.
-                </div>
-              )}
+                  ))}
+                </dl>
+              </section>
+              <section className="cinema-panel cinema-detail-data" aria-labelledby="cinema-film-cast">
+                <h2 id="cinema-film-cast" className="cinema-section-title">Diễn viên</h2>
+                {actorList.length ? (
+                  <ul className="cinema-film-cast">
+                    {actorList.map((actor) => {
+                      const avatar = resolveMediaUrl(actor.avatarUrl)
+                      const meta = [actor.birthYear, actor.hometown].filter(Boolean).join(' · ')
+                      return (
+                        <li key={actor.id || actor.name}>
+                          {avatar ? (
+                            <img src={avatar} alt="" width="44" height="44" loading="lazy" />
+                          ) : (
+                            <span className="cinema-cast-avatar"><Icon name="person" aria-hidden="true" /></span>
+                          )}
+                          <div><strong>{actor.name}</strong>{meta && <p>{meta}</p>}</div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p className="cinema-muted">Chưa có thông tin diễn viên.</p>}
+              </section>
             </div>
-          </div>
-        </div>
 
-        {movie ? (
-          <FilmReviewSection
-            filmId={movie.id || id}
-            filmTitle={movie.title}
-            averageRating={movie.averageRating}
-            reviewCount={movie.reviewCount}
-            onStatsChanged={reloadFilm}
-          />
-        ) : null}
+            <div className="cinema-film-reviews">
+              <FilmReviewSection
+                filmId={movie.id || id}
+                filmTitle={movie.title}
+                averageRating={movie.averageRating}
+                reviewCount={movie.reviewCount}
+                onStatsChanged={reloadFilm}
+              />
+            </div>
+          </>
+        )}
       </main>
-
-      <AppFooter />
-    </div>
+    </CinemaPage>
   )
 }
 
 export default MovieDetail
-

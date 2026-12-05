@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AuthPageShell, Button, Icon, Input, Text, useToast } from '../../components'
+import { Input, useToast } from '../../components'
+import CinemaAuthLayout from '../../components/auth/CinemaAuthLayout'
 import { resendOtp, verifyOtp } from '../../api/auth'
 
 const OTP_LEN = 6
@@ -17,10 +18,12 @@ function VerifyOtp() {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_INTERVAL_SEC)
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
+  const [formError, setFormError] = useState('')
 
   const inputRefs = useRef([])
 
   useEffect(() => {
+    document.title = 'Xác nhận OTP - CinemaStar'
     inputRefs.current[0]?.focus()
   }, [])
 
@@ -42,6 +45,12 @@ function VerifyOtp() {
   }, [])
 
   const handleDigitChange = (index, e) => {
+    setFormError('')
+    const value = e.target.value.replace(/\D/g, '')
+    if (index === 0 && value.length > 1) {
+      fillCode(value)
+      return
+    }
     const d = setDigit(index, e.target.value)
     if (d && index < OTP_LEN - 1) {
       inputRefs.current[index + 1]?.focus()
@@ -54,27 +63,29 @@ function VerifyOtp() {
     }
   }
 
+  function fillCode(value) {
+    setDigits(Array.from({ length: OTP_LEN }, (_, index) => value[index] || ''))
+    inputRefs.current[Math.min(value.length, OTP_LEN - 1)]?.focus()
+  }
+
   const handleOtpPaste = (e) => {
+    const code = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LEN)
+    if (!code) return
     e.preventDefault()
-    const raw = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LEN)
-    if (!raw) return
-    const next = Array(OTP_LEN)
-      .fill('')
-      .map((_, i) => raw[i] || '')
-    setDigits(next)
-    const focusAt = Math.min(raw.length, OTP_LEN - 1)
-    inputRefs.current[focusAt]?.focus()
+    setFormError('')
+    fillCode(code)
   }
 
   const handleResend = async () => {
-    if (secondsLeft > 0) return
+    if (secondsLeft > 0 || resending || submitting) return
     setResending(true)
     try {
       const data = await resendOtp()
       toast.success(data?.message || 'Đã gửi lại mã OTP.')
+      setFormError('')
       setSecondsLeft(RESEND_INTERVAL_SEC)
     } catch (err) {
-      toast.error(err.message || 'Không thể gửi lại mã.')
+      setFormError(err.message || 'Không thể gửi lại mã.')
     } finally {
       setResending(false)
     }
@@ -82,16 +93,19 @@ function VerifyOtp() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (submitting || resending) return
     const otp = digits.join('')
     if (otp.length !== OTP_LEN) {
-      toast.error(`Vui lòng nhập đủ ${OTP_LEN} số mã OTP.`)
+      setFormError(`Vui lòng nhập đủ ${OTP_LEN} số mã OTP.`)
+      inputRefs.current[digits.indexOf('')]?.focus()
       return
     }
     if (needPassword && !password.trim()) {
-      toast.error('Vui lòng nhập mật khẩu mới.')
+      setFormError('Vui lòng nhập mật khẩu mới.')
       return
     }
     setSubmitting(true)
+    setFormError('')
     try {
       let data
       if (needPassword) {
@@ -107,104 +121,73 @@ function VerifyOtp() {
       )
       navigate('/login')
     } catch (err) {
-      toast.error(err.message || 'Mã OTP không đúng hoặc đã hết hạn.')
+      setFormError(err.message || 'Mã OTP không đúng hoặc đã hết hạn.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <AuthPageShell>
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 w-full">
-        <div className="w-full max-w-md">
-          <div className="glass-panel rounded-xl p-8 shadow-2xl">
-          <div className="flex flex-col items-center mb-8">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center mb-4 shadow-[0_0_20px_rgba(115,17,212,0.5)]"
-              style={{ backgroundColor: '#7311d4' }}
-            >
-              <Icon name="verified_user" className="text-white text-4xl" />
-            </div>
-            <Text variant="h1" className="text-center">
-              Xác nhận <span className="text-[#7311d4]">OTP</span>
-            </Text>
-            <Text variant="small" className="mt-2 text-center text-slate-400">
-              {needPassword
-                ? `Nhập mã ${OTP_LEN} số đã gửi tới email và mật khẩu mới. Gửi lại mã sau mỗi ${RESEND_INTERVAL_SEC}s.`
-                : `Nhập mã ${OTP_LEN} số đã gửi tới email để hoàn tất đăng ký. Gửi lại mã sau mỗi ${RESEND_INTERVAL_SEC}s.`}
-            </Text>
-          </div>
-
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label className="text-sm font-medium text-slate-300 flex justify-center mb-2 px-1">
-                Mã OTP
-              </label>
-              <div className="flex justify-center gap-2 sm:gap-3" onPaste={handleOtpPaste}>
-                {digits.map((d, i) => (
-                  <input
-                    key={i}
-                    ref={(el) => {
-                      inputRefs.current[i] = el
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={1}
-                    value={d}
-                    onChange={(e) => handleDigitChange(i, e)}
-                    onKeyDown={(e) => handleDigitKeyDown(i, e)}
-                    className="w-10 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-lg bg-slate-900/80 border border-slate-600 text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7311d4]/60 focus:border-[#7311d4]"
-                  />
-                ))}
-              </div>
-            </div>
-
-            {needPassword ? (
-              <Input
-                label="Mật khẩu mới"
-                name="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                icon="lock"
-                showPasswordToggle
+    <CinemaAuthLayout
+      title={needPassword ? 'Đặt lại mật khẩu' : 'Xác nhận OTP'}
+      description={needPassword
+        ? 'Nhập mã 6 số đã gửi qua email và chọn mật khẩu mới.'
+        : 'Nhập mã 6 số đã gửi qua email để hoàn tất đăng ký.'}
+      layout="compact"
+    >
+      <form className="cinema-auth-form" onSubmit={handleSubmit} aria-busy={submitting}>
+        <fieldset className="cinema-otp">
+          <legend className="cinema-field-label">Mã OTP</legend>
+          <div className="cinema-otp-grid" onPaste={handleOtpPaste}>
+            {digits.map((digit, index) => (
+              <input
+                key={index}
+                ref={(element) => { inputRefs.current[index] = element }}
+                type="text"
+                inputMode="numeric"
+                autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                maxLength={index === 0 ? OTP_LEN : 1}
+                value={digit}
+                onChange={(event) => handleDigitChange(index, event)}
+                onKeyDown={(event) => handleDigitKeyDown(index, event)}
+                aria-label={`Số ${index + 1} của mã OTP`}
+                className="surface-input cinema-otp-digit"
               />
-            ) : null}
-
-            <Button type="submit" fullWidth disabled={submitting}>
-              {submitting ? 'Đang xác nhận...' : 'Xác nhận'}
-            </Button>
-          </form>
-
-          <div className="mt-6 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={handleResend}
-              disabled={secondsLeft > 0 || resending}
-              className="text-sm font-medium text-[#7311d4] hover:text-violet-400 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors"
-            >
-              {resending
-                ? 'Đang gửi...'
-                : secondsLeft > 0
-                  ? `Gửi lại mã (${secondsLeft}s)`
-                  : 'Gửi lại mã OTP'}
-            </button>
+            ))}
           </div>
-
-          <p className="text-center mt-8 text-slate-400 text-sm">
-            <Link
-              to="/login"
-              className="text-[#7311d4] font-bold hover:text-violet-400 transition-colors"
-            >
-              Quay lại đăng nhập
-            </Link>
-          </p>
-        </div>
-        </div>
-      </main>
-    </AuthPageShell>
+        </fieldset>
+        {needPassword && (
+          <Input
+            id="otp-new-password"
+            label="Mật khẩu mới"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setFormError('')
+            }}
+            icon="lock"
+            showPasswordToggle
+            required
+          />
+        )}
+        {formError && <p className="cinema-form-error" role="alert">{formError}</p>}
+        <button type="submit" className="cinema-action" disabled={submitting || resending}>
+          {submitting ? 'Đang xác nhận…' : 'Xác nhận'}
+        </button>
+      </form>
+      <button
+        type="button"
+        className="cinema-secondary-action"
+        disabled={secondsLeft > 0 || resending || submitting}
+        onClick={handleResend}
+      >
+        {resending ? 'Đang gửi…' : secondsLeft > 0 ? `Gửi lại mã (${secondsLeft}s)` : 'Gửi lại mã OTP'}
+      </button>
+      <p className="cinema-auth-footer"><Link to="/login">Quay lại đăng nhập</Link></p>
+    </CinemaAuthLayout>
   )
 }
 

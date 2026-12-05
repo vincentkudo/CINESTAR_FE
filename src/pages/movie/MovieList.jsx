@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Icon,
-  Text,
   MovieCard,
-  AppHeader,
-  AppFooter,
   CustomSelect,
   Input,
   SearchableSelect,
@@ -28,7 +25,7 @@ import { usePagedActorOptions } from '../../hooks/usePagedActorOptions'
 import { usePagedDirectorOptions } from '../../hooks/usePagedDirectorOptions'
 import { usePagedFilmTypeOptions } from '../../hooks/usePagedFilmTypeOptions'
 import { buildBookingDateOptions } from '../booking/bookingData'
-import { PAGE_MAIN, PAGE_SHELL } from '../../constants/pageLayout'
+import CinemaPage from '../../components/layout/CinemaPage'
 import { resolveMediaUrl } from '../../utils/mediaUrl'
 
 const PAGE_SIZE = 12
@@ -47,8 +44,8 @@ const AGE_FILTER_OPTIONS = [
 ]
 
 const STATUS_META = {
-  COMING_SOON: { label: 'Sắp chiếu', color: 'bg-slate-600' },
-  NOW_SHOWING: { label: 'Đang chiếu', color: 'bg-primary' },
+  COMING_SOON: 'Sắp chiếu',
+  NOW_SHOWING: 'Đang chiếu',
 }
 
 function formatAgeRating(rating) {
@@ -59,12 +56,6 @@ function formatAgeRating(rating) {
 }
 
 function mapFilmToCardProps(film) {
-  const meta = STATUS_META[film.status] || {
-    label: film.status || '',
-    color: 'bg-slate-600',
-  }
-  const muted = false
-  const overlayVariant = film.status === 'COMING_SOON' ? 'remind' : 'buy'
   const genres =
     Array.isArray(film.types) && film.types.length > 0
       ? film.types.map((item) => item?.name).filter(Boolean).join(', ')
@@ -74,11 +65,7 @@ function mapFilmToCardProps(film) {
     duration: film.duration != null ? `${film.duration} phút` : '—',
     genres: genres || '—',
     ageLabel: formatAgeRating(film.ageRating),
-    ageColorClass: 'bg-red-600',
-    statusLabel: meta.label,
-    statusColorClass: meta.color,
-    overlayVariant,
-    muted,
+    statusLabel: STATUS_META[film.status],
     posterSrc: resolveMediaUrl(film.poster) || '/assets/movie-sample.jpg',
     posterAlt: film.title || 'Poster',
     averageRating: film.averageRating,
@@ -127,16 +114,23 @@ function MovieList() {
     onLoadMore: onDirectorLoadMore,
   } = usePagedDirectorOptions({ enabled: isCustomer, includeAll: true, allLabel: 'Tất cả đạo diễn' })
   const [items, setItems] = useState([])
+  const [featuredFilm, setFeaturedFilm] = useState(null)
+  const [searchError, setSearchError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const [nextCursor, setNextCursor] = useState(null)
   const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const abortRef = useRef(null)
   const sentinelRef = useRef(null)
-  const loadMoreRef = useRef(() => { })
+  const loadMoreRef = useRef(() => {})
   const genreOptionsRef = useRef(genreOptions)
   const actorOptionsRef = useRef(actorOptions)
   const directorOptionsRef = useRef(directorOptions)
+
+  useEffect(() => {
+    document.title = 'Phim - CinemaStar'
+  }, [])
 
   useEffect(() => {
     genreOptionsRef.current = genreOptions
@@ -204,6 +198,7 @@ function MovieList() {
     let cancelled = false
     setLoading(true)
     setItems([])
+    setSearchError('')
     setNextCursor(null)
     setHasNext(false)
 
@@ -213,28 +208,35 @@ function MovieList() {
 
     const body = buildSearchBody()
 
-      ; (async () => {
-        const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
-        try {
-          const data = await searchFn(body, { signal: ac.signal })
-          if (cancelled) return
-          setItems(data?.data || [])
-          setNextCursor(data?.nextCursor ?? null)
-          setHasNext(Boolean(data?.hasNext))
-        } catch (e) {
-          if (cancelled || e?.name === 'AbortError') return
-          toast.error(e?.message || 'Không tải được danh sách phim')
-          setItems([])
-        } finally {
-          if (!cancelled) setLoading(false)
+    ;(async () => {
+      const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
+      try {
+        const data = await searchFn(body, { signal: ac.signal })
+        if (cancelled) return
+        const films = data?.data || []
+        setItems(films)
+        const isDefaultSearch = !debouncedTitle && !cinemaFilter && !showtimeDateFilter &&
+          !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter &&
+          filters.status === 'NOW_SHOWING'
+        if (isDefaultSearch) {
+          setFeaturedFilm(films.find((film) => film.status === 'NOW_SHOWING') || films[0] || null)
         }
-      })()
+        setNextCursor(data?.nextCursor ?? null)
+        setHasNext(Boolean(data?.hasNext))
+      } catch (e) {
+        if (cancelled || e?.name === 'AbortError') return
+        setSearchError(e?.message || 'Không tải được danh sách phim.')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
 
     return () => {
       cancelled = true
       ac.abort()
     }
   }, [
+    buildSearchBody,
     debouncedTitle,
     filters.status,
     cinemaFilter,
@@ -244,21 +246,23 @@ function MovieList() {
     actorFilter,
     directorFilter,
     isCustomer,
-    toast,
+    retryCount,
   ])
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || !hasNext || loadingMore || loading) return
+    const signal = abortRef.current?.signal
     setLoadingMore(true)
     try {
       const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
       const body = buildSearchBody({ cursor: nextCursor })
-      const data = await searchFn(body)
+      const data = await searchFn(body, { signal })
+      if (signal?.aborted) return
       setItems((prev) => [...prev, ...(data?.data || [])])
       setNextCursor(data?.nextCursor ?? null)
       setHasNext(Boolean(data?.hasNext))
     } catch (e) {
-      toast.error(e?.message || 'Không tải thêm phim')
+      if (!signal?.aborted) toast.error(e?.message || 'Không tải thêm phim')
     } finally {
       setLoadingMore(false)
     }
@@ -267,18 +271,13 @@ function MovieList() {
   loadMoreRef.current = loadMore
 
   useEffect(() => {
-    const el = sentinelRef.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          loadMoreRef.current()
-        }
-      },
-      { root: null, rootMargin: '240px', threshold: 0 }
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
+    const sentinel = sentinelRef.current
+    if (!sentinel || !hasNext || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) loadMoreRef.current()
+    }, { rootMargin: '240px' })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
   }, [items.length, hasNext])
 
   const handleFilterChange = (e) => {
@@ -286,38 +285,42 @@ function MovieList() {
     setFilters((prev) => ({ ...prev, [name]: value }))
   }
 
+  const featuredPoster = resolveMediaUrl(featuredFilm?.poster)
+  const featuredLink = featuredFilm?.status === 'NOW_SHOWING'
+    ? `/booking/showtimes?filmId=${featuredFilm.id}`
+    : `/movies/${featuredFilm?.id}`
+  const listTitle = isCustomer
+    ? 'Phim tại rạp'
+    : STATUS_META[filters.status] || 'Tất cả phim'
+
   return (
-    <div className={PAGE_SHELL}>
-      <AppHeader />
+    <CinemaPage>
+      <main id="cinema-content" className="cinema-content cinema-catalog" tabIndex={-1}>
+        {featuredFilm && featuredPoster ? (
+          <section className="cinema-film-hero" aria-labelledby="featured-film-title">
+            <img className="cinema-hero-art" alt="" src={featuredPoster} fetchPriority="high" />
+            <div className="cinema-hero-copy">
+              <p className="cinema-hero-label">Phim nổi bật</p>
+              <h1 id="featured-film-title">{featuredFilm.title}</h1>
+              {featuredFilm.description && <p className="cinema-hero-description">{featuredFilm.description}</p>}
+              <Link className="cinema-action" to={featuredLink}>
+                {featuredFilm.status === 'NOW_SHOWING' ? 'Xem suất chiếu' : 'Xem chi tiết'}
+                <Icon name="arrow_forward" aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <h1 className="cinema-page-title">Phim tại CinemaStar</h1>
+        )}
 
-      <main className={PAGE_MAIN}>
-        <div className="mb-8">
-          <nav className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-4">
-            <a className="hover:text-primary" href="/">
-              Trang chủ
-            </a>
-            <Icon name="chevron_right" className="text-xs" />
-            <span className="text-primary font-medium">Danh sách phim</span>
-          </nav>
-          <Text variant="h1" className="text-4xl font-bold tracking-tight mb-2">
-            Danh sách phim
-          </Text>
-          <Text variant="body" className="text-slate-500 dark:text-slate-400">
-            Khám phá những siêu phẩm điện ảnh mới nhất tại CinemaStar
-          </Text>
-        </div>
-
-        <section className="glass rounded-xl mb-10">
-          <div className="space-y-4">
+        <section className="cinema-panel cinema-movie-filters" aria-label="Tìm phim">
+          <div className={isCustomer ? 'space-y-4' : 'cinema-guest-filters'}>
             <div className="space-y-2">
-              <Text
-                variant="caption"
-                className="text-xs font-bold uppercase tracking-wider text-primary"
-              >
-                Tìm theo tên phim
-              </Text>
+              <label htmlFor="movie-title-search" className="cinema-field-label">Tìm theo tên phim</label>
               <Input
+                id="movie-title-search"
                 name="titleSearch"
+                type="search"
                 value={titleSearch}
                 onChange={(e) => setTitleSearch(e.target.value)}
                 placeholder="Nhập tên phim..."
@@ -404,55 +407,44 @@ function MovieList() {
                 />
               </div>
             ) : (
-              <div className="space-y-2">
-                <Text
-                  variant="caption"
-                  className="text-xs font-bold uppercase tracking-wider text-primary"
-                >
-                  Trạng thái
-                </Text>
-                <CustomSelect
-                  name="status"
-                  value={filters.status}
-                  onChange={handleFilterChange}
-                  options={MOVIE_LIST_STATUS_OPTIONS}
-                  placeholder="Chọn trạng thái"
-                />
-              </div>
+              <CustomSelect
+                label="Trạng thái"
+                name="status"
+                value={filters.status}
+                onChange={handleFilterChange}
+                options={MOVIE_LIST_STATUS_OPTIONS}
+                placeholder="Chọn trạng thái"
+              />
             )}
           </div>
         </section>
 
-        {loading && (
-          <div className="text-center py-12 text-slate-500 dark:text-slate-400">Đang tải...</div>
-        )}
-
-        {!loading && items.length === 0 && (
-          <div className="text-center py-12 text-slate-500 dark:text-slate-400">
-            Không có phim phù hợp.
-          </div>
-        )}
-
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {!loading &&
-            items.map((film) => (
-              <Link key={film.id} to={`/movies/${film.id}`} className="block">
-                <MovieCard {...mapFilmToCardProps(film)} />
-              </Link>
+        <section aria-labelledby="movie-results-title" aria-busy={loading}>
+          <h2 id="movie-results-title" className="cinema-section-title">{listTitle}</h2>
+          {loading && <p className="cinema-empty" role="status">Đang tải phim…</p>}
+          {searchError && (
+            <div className="cinema-empty" role="alert">
+              <p>{searchError}</p>
+              <button className="cinema-secondary-action" type="button" onClick={() => setRetryCount((count) => count + 1)}>Thử lại</button>
+            </div>
+          )}
+          {!loading && !searchError && items.length === 0 && (
+            <p className="cinema-empty">Không có phim phù hợp.</p>
+          )}
+          <div className="cinema-movie-grid">
+            {!loading && items.map((film) => (
+              <MovieCard key={film.id} to={`/movies/${film.id}`} {...mapFilmToCardProps(film)} />
             ))}
+          </div>
         </section>
 
-        <div ref={sentinelRef} className="h-8 w-full" aria-hidden />
-
-        {loadingMore && (
-          <div className="text-center py-6 text-slate-500 dark:text-slate-400 text-sm">
-            Đang tải thêm...
-          </div>
+        {hasNext && (
+          <button ref={sentinelRef} type="button" className="cinema-secondary-action cinema-load-more" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Đang tải thêm…' : 'Xem thêm phim'}
+          </button>
         )}
       </main>
-
-      <AppFooter />
-    </div>
+    </CinemaPage>
   )
 }
 

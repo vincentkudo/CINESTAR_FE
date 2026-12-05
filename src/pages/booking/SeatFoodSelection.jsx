@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Checkbox, CustomSelect, HallLayoutForm, Icon, Text, useToast } from '../../components'
+import { HallLayoutForm, Icon, useToast } from '../../components'
+import { resolveMediaUrl } from '../../utils/mediaUrl'
+import CinemaBookingLayout from './CinemaBookingLayout'
+import CinemaOrderSummary from './CinemaOrderSummary'
 import ProductThumbnail from '../../components/product/ProductThumbnail'
 import { buildProductsSearchBody, searchProductsByCinema } from '../../api/product'
 import { getSeatSuggestions, getShowtimeById, getShowtimeSeatMap } from '../../api/showtime'
-import {
-  BOOKING_BORDER_T,
-  BOOKING_CARD,
-  BOOKING_INPUT,
-  BOOKING_MUTED,
-  BOOKING_PANEL,
-  BOOKING_PANEL_SOFT,
-  BOOKING_TEXT,
-  BOOKING_TITLE_BLACK,
-} from '../../constants/themeSurfaces'
-import BookingLayout from './BookingLayout'
 import {
   BOOKING_DRAFT_STORAGE_KEY,
   MAX_BOOKING_SEATS,
@@ -27,9 +19,9 @@ import {
   getFilmPoster,
   getFilmTitle,
   getReservedSeatLabelsFromSeatMap,
-  getSeatsFromSeatMap,
   getShowtimeCinema,
   getShowtimeCinemaId,
+  getShowtimeCinemaName,
   getShowtimeHall,
   normalizeProductToCombo,
   resolveSeatPriceFromSeatMap,
@@ -61,7 +53,7 @@ function SeatFoodSelection() {
   const showtimeId = searchParams.get('showtimeId')
   const filmId = searchParams.get('filmId')
   const showtimesBackUrl = appendStaffSellQuery(
-    filmId ? `/booking/showtimes?filmId=${filmId}` : '/booking/showtimes?staffSell=1',
+    filmId ? `/booking/showtimes?filmId=${filmId}` : '/booking/showtimes',
     searchParams,
   )
   const [showtime, setShowtime] = useState(null)
@@ -133,16 +125,9 @@ function SeatFoodSelection() {
 
   const hall = getShowtimeHall(showtime)
   const cinema = getShowtimeCinema(showtime)
-  const pricingPolicy = showtime?.pricingPolicy || {}
+  const pricingPolicy = showtime?.pricingPolicy
   const layout = useMemo(() => buildLayoutFromSeatMap(seatMap), [seatMap])
   const reservedSeats = useMemo(() => getReservedSeatLabelsFromSeatMap(seatMap), [seatMap])
-  const hallGridLabel = useMemo(() => {
-    if (!seatMap && !layout) return ''
-    const rows = layout?.totalRows ?? seatMap?.totalRows ?? 0
-    const cols = layout?.totalCols ?? seatMap?.totalCols ?? 0
-    const seatCount = getSeatsFromSeatMap(seatMap).length
-    return `Lưới ${rows}×${cols} · ${seatCount} ghế`
-  }, [layout, seatMap])
   const selectedSeatDetails = useMemo(
     () =>
       selectedSeats.map((label) => {
@@ -278,196 +263,126 @@ function SeatFoodSelection() {
   }
 
   const filmTitle = showtime ? getFilmTitle(showtime) : MOVIE_FALLBACK.title
-  const poster = showtime ? getFilmPoster(showtime) : MOVIE_FALLBACK.poster
-  const showtimeDate = formatShowtimeDate(showtime?.startDateTime)
-  const showtimeTime = formatShowtimeTime(showtime?.startDateTime)
-
-  const aside = (
-    <div className={`p-5 shadow-xl shadow-primary/10 ${BOOKING_PANEL}`}>
-      <Text variant="h3" className={`mb-5 text-xl ${BOOKING_TITLE_BLACK}`}>
-        Tóm tắt đặt vé
-      </Text>
-      <div className="flex gap-4">
-        <img
-          alt={filmTitle}
-          className="h-28 w-20 rounded-xl object-cover"
-          src={poster}
-        />
-        <div className="min-w-0">
-          <p className={`font-black ${BOOKING_TITLE_BLACK}`}>{filmTitle}</p>
-          <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>{showtimeDate || 'Chưa chọn suất'}</p>
-          <p className={`text-sm ${BOOKING_MUTED}`}>
-            {showtimeTime || '--:--'} · {hall?.name || 'Phòng chiếu'}
-          </p>
-        </div>
-      </div>
-      <div className={`mt-6 space-y-3 pt-5 text-sm ${BOOKING_BORDER_T}`}>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Ghế</span>
-          <span className={`font-bold ${BOOKING_TITLE_BLACK}`}>{selectedSeats.join(', ') || 'Chưa chọn'}</span>
-        </div>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Vé</span>
-          <span>{formatCurrency(ticketTotal)}</span>
-        </div>
-        <div className={`flex justify-between ${BOOKING_TEXT}`}>
-          <span>Đồ ăn</span>
-          <span>{formatCurrency(foodTotal)}</span>
-        </div>
-        <div className={`flex justify-between pt-4 text-lg font-black ${BOOKING_BORDER_T} ${BOOKING_TITLE_BLACK}`}>
-          <span>Tổng</span>
-          <span className="text-primary">{formatCurrency(total)}</span>
-        </div>
-      </div>
-      <Button
-        fullWidth
-        disabled={selectedSeats.length === 0 || loading}
-        className="mt-6 rounded-full"
-        onClick={handleContinueToPayment}
-      >
-        Thanh toán
-        <Icon name="arrow_forward" />
-      </Button>
-    </div>
+  const poster = resolveMediaUrl(showtime && getFilmPoster(showtime)) || MOVIE_FALLBACK.poster
+  const showtimeLabel = [
+    formatShowtimeDate(showtime?.startDateTime),
+    formatShowtimeTime(showtime?.startDateTime),
+  ].filter(Boolean).join(' · ')
+  const venueLabel = [getShowtimeCinemaName(showtime), hall?.name].filter(Boolean).join(' · ')
+  const canContinue = !loading && !error && selectedSeats.length > 0
+  const seatLabel = selectedSeats.join(', ') || 'Chưa chọn'
+  const ready = !loading && !error && Boolean(showtime)
+  const summary = ready && (
+    <CinemaOrderSummary
+      title="Thông tin đặt vé"
+      rows={[
+        { label: 'Ghế', value: seatLabel },
+        { label: 'Tiền vé', value: formatCurrency(ticketTotal) },
+        { label: 'Đồ ăn', value: formatCurrency(foodTotal) },
+      ]}
+      total={total}
+      action={{ label: 'Tiếp tục', caption: seatLabel, disabled: !canContinue, onClick: handleContinueToPayment }}
+    />
   )
 
   return (
-    <BookingLayout
-      eyebrow={staffSellMode ? 'Bán vé tại quầy' : 'Bước 02'}
-      title="Chọn Ghế và Đồ Ăn"
-      subtitle="Chọn ghế trên sơ đồ; gợi ý hiển thị viền xanh, ghế đặt highlight tím."
-      aside={aside}
-    >
-      <div className="space-y-8">
-        {loading ? (
-          <div className={`p-6 text-center ${BOOKING_PANEL_SOFT} ${BOOKING_TEXT}`}>
-            Đang tải thông tin suất chiếu...
-          </div>
-        ) : null}
+    <CinemaBookingLayout title="Chọn ghế" counterSale={staffSellMode} backTo={showtimesBackUrl}
+      backLabel="Chọn suất chiếu" aside={summary}>
 
-        {!loading && error ? (
-          <div className="rounded-3xl border border-red-500/20 bg-red-500/10 p-6 text-center text-red-200">
-            {error}{' '}
-            <Link to={showtimesBackUrl} className="font-bold text-primary hover:underline">
-              Chọn suất khác
-            </Link>
-          </div>
-        ) : null}
+      {loading && <p className="cinema-panel cinema-empty" role="status">Đang tải thông tin suất chiếu…</p>}
+      {!loading && error && (
+        <div className="cinema-panel cinema-empty" role="alert">
+          <p>{error}</p>
+          <Link to={showtimesBackUrl} className="cinema-secondary-action">Chọn suất khác</Link>
+        </div>
+      )}
 
-        <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-          <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-              <CustomSelect
-                name="suggestSeatCount"
-                value={String(suggestSeatCount)}
-                onChange={(e) => setSuggestSeatCount(Number(e.target.value) || 1)}
-                options={SEAT_COUNT_SELECT_OPTIONS}
-                placeholder="Chọn số ghế"
-                icon="event_seat"
-                disabled={loading || suggestLoading}
-                className={`w-full sm:w-[220px] ${BOOKING_INPUT}`}
-              />
+      {ready && (
+        <>
+          <section className="cinema-panel cinema-seat-panel" aria-label="Sơ đồ ghế">
+            <header className="cinema-showtime">
+              <img src={poster} alt="" width="64" height="84" />
+              <div>
+                <h2>{filmTitle}</h2>
+                <p>{showtimeLabel}</p>
+                {venueLabel && <p>{venueLabel}</p>}
+              </div>
+            </header>
 
-              <Checkbox
-                checked={preferCoupleSeat}
-                onChange={(e) => setPreferCoupleSeat(Boolean(e.target.checked))}
-                name="preferCoupleSeat"
-                id="preferCoupleSeat"
-                label="Ưu tiên ghế đôi (couple)"
-                className="items-center"
-              >
-                Ưu tiên ghế đôi (couple)
-              </Checkbox>
-            </div>
-
-            {hallGridLabel ? (
-              <Text variant="small" className="shrink-0 text-sm text-slate-500 dark:text-slate-400">
-                {hallGridLabel}
-              </Text>
-            ) : null}
-          </div>
-
-          <HallLayoutForm
-            mode="booking"
-            value={layout}
-            selectedSeats={selectedSeats}
-            suggestedSeats={suggestedSeats}
-            reservedSeats={reservedSeats}
-            hideGridMeta
-            onSelectedSeatsChange={handleSelectedSeatsChange}
-          />
-        </section>
-
-        <section className={`p-5 md:p-8 ${BOOKING_PANEL_SOFT}`}>
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-                Combo bắp nước
-              </Text>
-              <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>Ưu đãi riêng cho khách đặt vé online.</p>
-            </div>
-            <Icon name="restaurant" className="text-4xl text-primary" />
-          </div>
-
-          {combos.length === 0 ? (
-            <div className={`p-5 text-sm ${BOOKING_CARD} ${BOOKING_MUTED}`}>
-              Rạp này chưa có combo đang bán.
-            </div>
-          ) : null}
-
-          <div className="grid items-stretch gap-4 md:grid-cols-3">
-            {combos.map((combo) => (
-              <article
-                key={combo.id || combo.name}
-                className={`flex h-full min-h-[220px] flex-col p-5 ${BOOKING_CARD}`}
-              >
-                <ProductThumbnail
-                  imageUrl={combo.imageUrl}
-                  name={combo.name}
-                  alt={combo.name}
-                  type={combo.type}
-                  fallbackIcon={combo.icon}
-                  className="mb-5 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-black/30"
-                  iconClassName="text-5xl text-primary"
+            <div className="cinema-seat-preferences">
+              <label>
+                <span>Số ghế gợi ý</span>
+                <select
+                  name="suggestSeatCount"
+                  value={String(suggestSeatCount)}
+                  onChange={(event) => setSuggestSeatCount(Number(event.target.value))}
+                  disabled={suggestLoading}
+                >
+                  {SEAT_COUNT_SELECT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="cinema-check">
+                <input
+                  type="checkbox"
+                  name="preferCoupleSeat"
+                  checked={preferCoupleSeat}
+                  onChange={(event) => setPreferCoupleSeat(event.target.checked)}
                 />
-                <h3 className={`text-lg ${BOOKING_TITLE_BLACK}`}>{combo.name}</h3>
-                <p className={`mt-2 flex-1 text-sm leading-6 ${BOOKING_MUTED}`}>{combo.description}</p>
-                <p className="mt-4 text-lg font-black text-primary">{formatCurrency(combo.price)}</p>
+                Ưu tiên ghế đôi
+              </label>
+            </div>
 
-                <div className="mt-auto pt-5">
-                  <div className="flex items-center justify-between rounded-full bg-slate-100 p-1 dark:bg-black/20">
-                    <button
-                      type="button"
-                      onClick={() => updateComboQuantity(combo.name, -1)}
-                      className={`flex size-9 items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 ${BOOKING_TEXT}`}
-                    >
-                      <Icon name="remove" className="text-lg" />
+            {layout ? (
+              <HallLayoutForm
+                mode="booking"
+                value={layout}
+                selectedSeats={selectedSeats}
+                suggestedSeats={suggestedSeats}
+                reservedSeats={reservedSeats}
+                hideGridMeta
+                onSelectedSeatsChange={handleSelectedSeatsChange}
+              />
+            ) : <p className="cinema-empty">Chưa có sơ đồ ghế cho suất chiếu này.</p>}
+          </section>
+
+          <section className="cinema-panel cinema-combo-panel" aria-labelledby="cinema-combo-heading">
+            <h2 id="cinema-combo-heading" className="cinema-section-title">Combo bắp nước</h2>
+            {combos.length === 0 && <p className="cinema-muted">Rạp này chưa có combo đang bán.</p>}
+            <div className="cinema-combo-grid">
+              {combos.map((combo) => (
+                <article key={combo.id || combo.name} className="cinema-combo-card">
+                  <ProductThumbnail
+                    imageUrl={combo.imageUrl}
+                    name={combo.name}
+                    alt=""
+                    type={combo.type}
+                    fallbackIcon={combo.icon}
+                    className="cinema-combo-image"
+                    iconClassName="text-3xl"
+                  />
+                  <div className="cinema-combo-copy">
+                    <h3>{combo.name}</h3>
+                    {combo.description && <p>{combo.description}</p>}
+                    <strong>{formatCurrency(combo.price)}</strong>
+                  </div>
+                  <div className="cinema-quantity" aria-label={`Số lượng ${combo.name}`}>
+                    <button type="button" aria-label={`Bớt ${combo.name}`} disabled={combo.quantity === 0} onClick={() => updateComboQuantity(combo.name, -1)}>
+                      <Icon name="remove" aria-hidden="true" />
                     </button>
-                    <span className={`font-black ${BOOKING_TITLE_BLACK}`}>{combo.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => updateComboQuantity(combo.name, 1)}
-                      className="flex size-9 items-center justify-center rounded-full bg-primary text-white"
-                    >
-                      <Icon name="add" className="text-lg" />
+                    <span aria-live="polite">{combo.quantity}</span>
+                    <button type="button" aria-label={`Thêm ${combo.name}`} onClick={() => updateComboQuantity(combo.name, 1)}>
+                      <Icon name="add" aria-hidden="true" />
                     </button>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <div className="flex justify-between">
-          <Link to={showtimesBackUrl}>
-            <Button variant="secondary" className="rounded-full px-8">
-              <Icon name="arrow_back" />
-              Quay lại
-            </Button>
-          </Link>
-        </div>
-      </div>
-    </BookingLayout>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+    </CinemaBookingLayout>
   )
 }
 

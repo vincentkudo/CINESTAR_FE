@@ -1,24 +1,11 @@
-import { BASE_URL } from '../api/config/transport'
-
-const DEFAULT_API_ORIGIN = 'https://cinema-api.duckdns.org'
-
-function getApiOrigin() {
-  const configured = import.meta.env?.VITE_CINEMA_API_BASE_URL
-  if (configured) {
-    return String(configured).replace(/\/api\/?$/i, '')
-  }
-  if (import.meta.env?.DEV) {
-    return ''
-  }
-  return String(BASE_URL).replace(/\/api\/?$/i, '') || DEFAULT_API_ORIGIN
-}
+import { BACKEND_ORIGIN } from '../api/config/backendConfig'
 
 export function resolveMediaUrl(url) {
   const raw = String(url || '').trim()
   if (!raw) return ''
   if (/^https?:\/\//i.test(raw)) return raw
-  if (raw.startsWith('/')) {
-    return `${getApiOrigin()}${raw}`
+  if (raw.startsWith('/') && !raw.startsWith('/assets/')) {
+    return `${BACKEND_ORIGIN}${raw}`
   }
   return raw
 }

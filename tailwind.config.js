@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: 'media',
+  darkMode: ['variant', [
+    '&:where([data-cinema-theme="dark"], [data-cinema-theme="dark"] *)',
+    '@media (prefers-color-scheme: dark) { &:not(:where([data-cinema-theme="light"], [data-cinema-theme="light"] *)) }',
+  ]],
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",

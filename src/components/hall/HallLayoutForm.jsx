@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../Icon'
 import Input from '../Input'
 import Text from '../Text'
@@ -282,6 +282,118 @@ function HallLayoutForm({
     return { leftKey: sorted[0].key, rightKey: sorted[1].key }
   }, [brush, hoverPreview.keys, coupleGrid])
 
+  function renderSeat(row, col) {
+    const key = cellKey(row, col)
+    const painted = cellMap.get(key)
+    const isHover = hoverSet.has(key)
+    const seatType = painted?.seatType
+    const coupleIndex =
+      painted && coupleGrid[row]?.[col] >= 0 ? coupleGrid[row][col] : null
+    const coupleSide =
+      seatType === SEAT_TYPE.COUPLE ? resolveCoupleSide(coupleGrid, row, col) : null
+    const paintedClass = seatType ? SEAT_TYPE_CELL_CLASS[seatType] || '' : ''
+    const canPaint = isEditor && isHover && hoverPreview.canPaint
+    const showCoupleJoin =
+      seatType === SEAT_TYPE.COUPLE && coupleSide && (isEditor || isBooking)
+    const coupleJoinClass = showCoupleJoin
+      ? COUPLE_CELL_JOIN_CLASS[coupleSide] || ''
+      : ''
+    const isReserved = isPicker && reservedKeySet.has(key)
+    const isManuallySelected = isPicker && selectedKeySet.has(key)
+    const isSuggested = isPicker && suggestedKeySet.has(key) && !isManuallySelected
+    const seatLabel = formatSeatLabel(row, col)
+    const seatState = isReserved ? 'reserved' : isManuallySelected ? 'selected' : isSuggested ? 'suggested' : 'available'
+    const hoverMergeSide =
+      hoverMergeCouple?.leftKey === key
+        ? COUPLE_CELL_SIDE.LEFT
+        : hoverMergeCouple?.rightKey === key
+          ? COUPLE_CELL_SIDE.RIGHT
+          : null
+
+    return (
+      <button
+        key={key}
+        type="button"
+        disabled={isPicker ? !painted || isReserved : readOnly}
+        data-couple-index={coupleIndex != null && coupleIndex >= 0 ? coupleIndex : undefined}
+        data-couple-side={coupleSide || undefined}
+        data-seat-state={isBooking && painted ? seatState : undefined}
+        data-seat-type={isBooking && painted ? seatType : undefined}
+        aria-hidden={isBooking && !painted ? true : undefined}
+        aria-label={isBooking && painted
+          ? `Ghế ${seatLabel}${seatType === SEAT_TYPE.COUPLE ? ' · Ghế đôi' : seatType === SEAT_TYPE.VIP ? ' · VIP' : ''}${isReserved ? ' · Đã đặt' : isSuggested ? ' · Gợi ý' : ''}`
+          : undefined}
+        aria-pressed={isBooking && painted && !isReserved ? isManuallySelected : undefined}
+        title={
+          painted
+            ? isPicker
+              ? isReserved
+                ? `${seatLabel} · Đã đặt`
+                : seatLabel
+              : SEAT_TYPE_LABEL_VI[seatType] || seatType
+            : `Hàng ${row}, cột ${col}`
+        }
+        onClick={isBooking ? () => toggleSeatSelection(row, col) : undefined}
+        onMouseDown={isBooking ? undefined : (e) => {
+          e.preventDefault()
+          handlePointerDown(row, col)
+        }}
+        onMouseEnter={() => handlePointerEnter(row, col)}
+        onMouseLeave={handlePointerLeaveCell}
+        onTouchStart={isBooking ? undefined : (e) => {
+          e.preventDefault()
+          handlePointerDown(row, col)
+        }}
+        className={isBooking
+          ? `cinema-seat ${coupleJoinClass}`
+          : [
+          'aspect-square min-h-[28px] max-h-[36px] w-full min-w-0 max-w-full box-border rounded-md border flex items-center justify-center text-[10px] font-bold transition',
+          isPicker && painted
+            ? isReserved
+              ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-600'
+              : isSuggested
+                ? `${paintedClass} border-2 border-dashed border-sky-400 bg-sky-500/20 text-white ring-2 ring-sky-400/40 shadow-md shadow-sky-500/20 z-10`
+                : isManuallySelected
+                  ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25 z-10'
+                  : `${paintedClass} cursor-pointer hover:border-primary hover:ring-2 hover:ring-primary/40`
+            : painted
+              ? paintedClass
+              : isEditor
+                ? 'border-dashed border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-900/40 text-slate-400'
+                : 'border-transparent bg-transparent text-transparent',
+          coupleJoinClass,
+          canPaint && hoverMergeSide
+            ? COUPLE_HOVER_RING_JOIN_CLASS[hoverMergeSide]
+            : '',
+          canPaint && !hoverMergeSide
+            ? 'ring-2 ring-primary/70 ring-offset-1 dark:ring-offset-slate-900 z-10'
+            : '',
+          isEditor && !readOnly ? 'cursor-crosshair' : '',
+          isPicker && painted && !isReserved ? 'cursor-pointer' : '',
+          mode === 'view' && painted ? 'cursor-default' : '',
+        ].join(' ')}
+      >
+        {painted ? (
+          <span className="leading-none">
+            {isBooking
+              ? isReserved ? '×' : isManuallySelected ? '✓' : col
+              : isPicker
+                ? seatLabel
+              : seatType === SEAT_TYPE.COUPLE
+                ? '♥'
+                : seatType === SEAT_TYPE.VIP
+                  ? 'V'
+                  : seatType === SEAT_TYPE.STANDARD
+                    ? 'G'
+                    : null}
+          </span>
+        ) : isEditor ? (
+          <span className="text-slate-300 dark:text-slate-600">+</span>
+        ) : null}
+      </button>
+    )
+  }
+
   return (
     <div className={`space-y-4 ${className}`}>
       {isEditor ? (
@@ -341,124 +453,37 @@ function HallLayoutForm({
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-slate-200 dark:border-primary/20 bg-slate-50/50 dark:bg-background-dark/40 p-4 overflow-x-auto">
-        <div
-          className="mx-auto mb-3 max-w-full rounded-md bg-slate-800 py-1.5 text-center text-[10px] font-bold uppercase tracking-widest text-slate-300"
-          style={{ maxWidth: `${Math.min(totalCols * 36, 720)}px` }}
-        >
-          Màn hình
+      <div className={isBooking ? 'cinema-seat-map' : 'rounded-xl border border-slate-200 dark:border-primary/20 bg-slate-50/50 dark:bg-background-dark/40 p-4 overflow-x-auto'}>
+        <div className={isBooking ? 'cinema-seat-scroll' : undefined} tabIndex={isBooking ? 0 : undefined} role={isBooking ? 'region' : undefined} aria-label={isBooking ? 'Lưới ghế' : undefined}>
+          <div className={isBooking ? 'cinema-seat-track' : undefined}
+            style={isBooking ? { minWidth: `${totalCols * 38 + 25}px`, maxWidth: `${totalCols * 44 + 25}px` } : undefined}
+          >
+          <div
+            className={isBooking ? 'cinema-screen' : 'mx-auto mb-3 max-w-full rounded-md bg-slate-800 py-1.5 text-center text-[10px] font-bold uppercase tracking-widest text-slate-300'}
+            style={{ maxWidth: `${Math.min(totalCols * 36, 720)}px` }}
+          >
+            Màn hình
+          </div>
+
+          <div
+            className="mx-auto grid gap-1 select-none overflow-visible"
+            style={{
+              gridTemplateColumns: `${isBooking ? '21px ' : ''}repeat(${totalCols}, minmax(28px, 1fr))`,
+              maxWidth: isBooking ? undefined : `${totalCols * 36}px`,
+            }}
+            onMouseLeave={() => setHoverPreview(EMPTY_HOVER_PREVIEW)}
+          >
+            {Array.from({ length: totalRows }, (_, ri) => ri + 1).map((row) => (
+              <Fragment key={row}>
+                {isBooking && <span className="cinema-seat-row" aria-hidden="true">{formatSeatLabel(row, 1).replace(/\d+$/, '')}</span>}
+                {Array.from({ length: totalCols }, (_, index) => renderSeat(row, index + 1))}
+              </Fragment>
+            ))}
+          </div>
+          </div>
         </div>
 
-        <div
-          className="mx-auto grid gap-1 select-none overflow-visible"
-          style={{
-            gridTemplateColumns: `repeat(${totalCols}, minmax(28px, 1fr))`,
-            maxWidth: `${totalCols * 36}px`,
-          }}
-          onMouseLeave={() => setHoverPreview(EMPTY_HOVER_PREVIEW)}
-        >
-          {Array.from({ length: totalRows }, (_, ri) => ri + 1).map((row) =>
-            Array.from({ length: totalCols }, (_, ci) => ci + 1).map((col) => {
-              const key = cellKey(row, col)
-              const painted = cellMap.get(key)
-              const isHover = hoverSet.has(key)
-              const seatType = painted?.seatType
-              const coupleIndex =
-                painted && coupleGrid[row]?.[col] >= 0 ? coupleGrid[row][col] : null
-              const coupleSide =
-                seatType === SEAT_TYPE.COUPLE ? resolveCoupleSide(coupleGrid, row, col) : null
-              const paintedClass = seatType ? SEAT_TYPE_CELL_CLASS[seatType] || '' : ''
-              const canPaint = isEditor && isHover && hoverPreview.canPaint
-              const showCoupleJoin =
-                seatType === SEAT_TYPE.COUPLE && coupleSide && (isEditor || isBooking)
-              const coupleJoinClass = showCoupleJoin
-                ? COUPLE_CELL_JOIN_CLASS[coupleSide] || ''
-                : ''
-              const isReserved = isPicker && reservedKeySet.has(key)
-              const isManuallySelected = isPicker && selectedKeySet.has(key)
-              const isSuggested = isPicker && suggestedKeySet.has(key) && !isManuallySelected
-              const seatLabel = formatSeatLabel(row, col)
-              const hoverMergeSide =
-                hoverMergeCouple?.leftKey === key
-                  ? COUPLE_CELL_SIDE.LEFT
-                  : hoverMergeCouple?.rightKey === key
-                    ? COUPLE_CELL_SIDE.RIGHT
-                    : null
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={isPicker ? !painted || isReserved : readOnly}
-                  data-couple-index={coupleIndex != null && coupleIndex >= 0 ? coupleIndex : undefined}
-                  data-couple-side={coupleSide || undefined}
-                  title={
-                    painted
-                      ? isPicker
-                        ? isReserved
-                          ? `${seatLabel} · Đã đặt`
-                          : seatLabel
-                        : SEAT_TYPE_LABEL_VI[seatType] || seatType
-                      : `Hàng ${row}, cột ${col}`
-                  }
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    handlePointerDown(row, col)
-                  }}
-                  onMouseEnter={() => handlePointerEnter(row, col)}
-                  onMouseLeave={handlePointerLeaveCell}
-                  onTouchStart={(e) => {
-                    e.preventDefault()
-                    handlePointerDown(row, col)
-                  }}
-                  className={[
-                    'aspect-square min-h-[28px] max-h-[36px] w-full min-w-0 max-w-full box-border rounded-md border flex items-center justify-center text-[10px] font-bold transition',
-                    isPicker && painted
-                      ? isReserved
-                        ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-600'
-                        : isSuggested
-                          ? `${paintedClass} border-2 border-dashed border-sky-400 bg-sky-500/20 text-white ring-2 ring-sky-400/40 shadow-md shadow-sky-500/20 z-10`
-                          : isManuallySelected
-                            ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25 z-10'
-                            : `${paintedClass} cursor-pointer hover:border-primary hover:ring-2 hover:ring-primary/40`
-                      : painted
-                        ? paintedClass
-                        : isEditor
-                          ? 'border-dashed border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-900/40 text-slate-400'
-                          : 'border-transparent bg-transparent text-transparent',
-                    coupleJoinClass,
-                    canPaint && hoverMergeSide
-                      ? COUPLE_HOVER_RING_JOIN_CLASS[hoverMergeSide]
-                      : '',
-                    canPaint && !hoverMergeSide
-                      ? 'ring-2 ring-primary/70 ring-offset-1 dark:ring-offset-slate-900 z-10'
-                      : '',
-                    isEditor && !readOnly ? 'cursor-crosshair' : '',
-                    isPicker && painted && !isReserved ? 'cursor-pointer' : '',
-                    mode === 'view' && painted ? 'cursor-default' : '',
-                  ].join(' ')}
-                >
-                  {painted ? (
-                    <span className="leading-none">
-                      {isPicker
-                        ? seatLabel
-                        : seatType === SEAT_TYPE.COUPLE
-                          ? '♥'
-                          : seatType === SEAT_TYPE.VIP
-                            ? 'V'
-                            : seatType === SEAT_TYPE.STANDARD
-                              ? 'G'
-                              : null}
-                    </span>
-                  ) : isEditor ? (
-                    <span className="text-slate-300 dark:text-slate-600">+</span>
-                  ) : null}
-                </button>
-              )
-            }),
-          )}
-        </div>
-
+        {!isBooking && (
         <Text variant="small" className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
           {isPicker
             ? 'Nhấn ghế trống để chọn hoặc bỏ chọn. Ghế đôi chọn theo cặp.'
@@ -467,19 +492,23 @@ function HallLayoutForm({
               : 'Chọn loại ghế, nhấn hoặc giữ chuột để vẽ. Ghế đôi chiếm 2 ô ngang (cùng số = một cặp).'}
           {isEditor ? ` · Đã vẽ: ${seatCount} ô ghế` : null}
         </Text>
+        )}
 
-        {isPicker ? (
+        {isBooking ? (
+          <ul className="cinema-seat-legend" aria-label="Chú thích ghế">
+            <li><span className="cinema-seat" data-seat-state="available" aria-hidden="true" />Ghế trống</li>
+            <li><span className="cinema-seat" data-seat-state="selected" aria-hidden="true">✓</span>Đã chọn</li>
+            <li><span className="cinema-seat" data-seat-state="reserved" aria-hidden="true">×</span>Đã đặt</li>
+            <li><span className="cinema-seat" data-seat-state="suggested" aria-hidden="true" />Gợi ý</li>
+            <li><span className="cinema-seat" data-seat-type={SEAT_TYPE.VIP} data-seat-state="available" aria-hidden="true" />VIP</li>
+            <li><span className="cinema-seat" data-seat-type={SEAT_TYPE.COUPLE} data-seat-state="available" aria-hidden="true" />Ghế đôi</li>
+          </ul>
+        ) : isPicker ? (
           <div className="mt-4 flex flex-wrap justify-center gap-4 text-sm text-slate-400">
             <span className="inline-flex items-center gap-2">
               <span className="size-4 rounded border border-emerald-500/50 bg-emerald-500/20" />
               Còn trống
             </span>
-            {isBooking ? (
-              <span className="inline-flex items-center gap-2">
-                <span className="size-4 rounded border-2 border-dashed border-sky-400 bg-sky-500/20" />
-                Gợi ý
-              </span>
-            ) : null}
             <span className="inline-flex items-center gap-2">
               <span className="size-4 rounded bg-primary" />
               Đã chọn

@@ -1,16 +1,7 @@
 import { useState } from 'react'
 import { getCustomerByPhone, getUserById } from '../../api/user'
-import {
-  BOOKING_CARD,
-  BOOKING_MUTED,
-  BOOKING_PANEL,
-  BOOKING_TEXT,
-  BOOKING_TITLE_BLACK,
-} from '../../constants/themeSurfaces'
-import Button from '../Button'
 import Icon from '../Icon'
 import Input from '../Input'
-import Text from '../Text'
 import { useToast } from '../useToast'
 
 const EMPTY_CUSTOMER = {
@@ -21,7 +12,6 @@ const EMPTY_CUSTOMER = {
 
 function StaffCustomerSection({
   customerInfo,
-  customerId,
   onCustomerInfoChange,
   onCustomerIdChange,
   disabled = false,
@@ -75,50 +65,36 @@ function StaffCustomerSection({
   }
 
   return (
-    <section className={`p-5 md:p-8 ${BOOKING_PANEL}`}>
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <Text variant="h2" className={`text-2xl ${BOOKING_TITLE_BLACK}`}>
-            Thông tin khách hàng
-          </Text>
-          <p className={`mt-2 text-sm ${BOOKING_MUTED}`}>
-            Tra cứu theo số điện thoại hoặc nhập thông tin khách mới để đặt vé.
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-bold text-primary">
-          <Icon name="point_of_sale" className="text-lg" />
-          Bán vé tại quầy
-        </div>
-      </div>
-
-      <div className={`mb-6 p-4 ${BOOKING_CARD}`}>
-        <label htmlFor="staffLookupPhone" className={`ml-1 block text-sm font-medium ${BOOKING_TEXT}`}>
-          Tra cứu khách theo SĐT
-        </label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+    <section className="cinema-panel cinema-step-panel" aria-labelledby="staff-customer-title">
+      <h2 id="staff-customer-title" className="cinema-section-title">Thông tin khách hàng</h2>
+      <p className="cinema-muted">Tra cứu theo số điện thoại hoặc nhập thông tin khách mới.</p>
+      <div className="cinema-box-note">
+        <div className="cinema-inline-input">
           <Input
             id="staffLookupPhone"
+            label="Tra cứu theo số điện thoại"
+            type="tel"
             value={lookupPhone}
             onChange={(e) => setLookupPhone(e.target.value)}
             placeholder="0901234567"
             icon="phone"
             disabled={disabled || lookingUp}
           />
-          <Button
+          <button
             type="button"
-            variant="secondary"
-            className="h-[50px] shrink-0 rounded-lg px-5"
+            className="cinema-secondary-action"
             disabled={disabled || lookingUp || !lookupPhone.trim()}
             onClick={handleLookup}
           >
-            <Icon name="search" />
-            {lookingUp ? 'Đang tra...' : 'Tra cứu'}
-          </Button>
+            <Icon name="search" aria-hidden="true" />
+            {lookingUp ? 'Đang tra…' : 'Tra cứu'}
+          </button>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="cinema-checkout-fields">
         <Input
+          id="staff-customer-name"
           label="Họ và tên"
           value={customerInfo.fullName}
           onChange={(e) => updateField('fullName', e.target.value)}
@@ -127,6 +103,7 @@ function StaffCustomerSection({
           disabled={disabled}
         />
         <Input
+          id="staff-customer-email"
           label="Email"
           type="email"
           value={customerInfo.email}
@@ -136,7 +113,9 @@ function StaffCustomerSection({
           disabled={disabled}
         />
         <Input
+          id="staff-customer-phone"
           label="Số điện thoại"
+          type="tel"
           value={customerInfo.phone}
           onChange={(e) => updateField('phone', e.target.value)}
           placeholder="0900000000"

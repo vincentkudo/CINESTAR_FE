@@ -1,37 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import {
-  AppFooter,
-  AppHeader,
-  Button,
-  CustomSelect,
-  Input,
-  PagePagination,
-  Text,
-  useToast,
-} from '../../components'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Input, PagePagination } from '../../components'
+import CinemaPage from '../../components/layout/CinemaPage'
 import { buildBookingsSearchBody, searchMyBookingsByListType } from '../../api/booking'
-import {
-  PAYMENT_STATUS_BADGE_CLASS,
-  PAYMENT_STATUS_LABEL_VI,
-} from '../../constants/bookingStatusOptions'
-import {
-  CUSTOMER_BOOKING_LIST_META,
-  CUSTOMER_BOOKING_LIST_OPTIONS,
-} from '../../constants/customerBookingListOptions'
-import { PAGE_MAIN, PAGE_SHELL } from '../../constants/pageLayout'
-import {
-  BOOKING_BORDER_B,
-  BOOKING_BORDER_T,
-  BOOKING_HERO,
-  BOOKING_MUTED,
-  BOOKING_PANEL_SOFT,
-  BOOKING_TEXT,
-  BOOKING_TITLE,
-  BOOKING_TITLE_BLACK,
-} from '../../constants/themeSurfaces'
+import { CUSTOMER_BOOKING_LIST_META, CUSTOMER_BOOKING_LIST_OPTIONS } from '../../constants/customerBookingListOptions'
 import { isCustomerRole } from '../../constants/userRoleLabels'
+import CinemaTicketStatus from './CinemaTicketStatus'
+import useBookingUpdates from './useBookingUpdates'
 import {
+  BOOKING_RESULT_STORAGE_KEY,
   formatCurrency,
   formatBookingLoyaltyPoints,
   getBookingCinemaName,
@@ -40,45 +17,53 @@ import {
   getBookingLoyaltyPointsUsed,
   getBookingPayableAmount,
   getBookingPromotionLabel,
-  isBookingUnpaid,
+  readAuthUser,
+  readJsonStorage,
 } from './bookingData'
+import { formatBookingCode, formatTicketShowtime, getBookingSeatLabels, resolveTicketState } from './bookingPresentation'
 
 const PAGE_SIZE = 12
 
-function formatDateTime(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
+function TicketCard({ booking, paymentSession, id, recent = false }) {
+  const status = resolveTicketState(booking, paymentSession)
+  const seats = getBookingSeatLabels(booking)
+  const venue = [getBookingCinemaName(booking), getBookingHallName(booking)].filter((value) => value !== '—')
+  const promotion = getBookingPromotionLabel(booking)
+  const used = getBookingLoyaltyPointsUsed(booking)
+  const earned = getBookingLoyaltyPointsEarned(booking)
+  const paymentPage = status.canPay
+  const href = paymentPage ? `/booking/result?bookingId=${id}` : `/bookings/${id}`
+
+  return (
+    <article className="cinema-panel cinema-ticket-card">
+      <header>
+        <p className="cinema-muted">{recent ? 'Đơn gần nhất' : status.confirmed ? 'Mã đặt vé' : 'Mã đơn'} <code>{formatBookingCode(id)}</code></p>
+        <h2 className="cinema-section-title">{booking?.filmTitle || 'Đơn đặt vé'}</h2>
+      </header>
+      <CinemaTicketStatus status={status} announce={recent} />
+      <dl className="cinema-ticket-facts">
+        {venue.length > 0 && <div><dt>Rạp và phòng</dt><dd>{venue.join(' · ')}</dd></div>}
+        {booking?.showtimeStartDateTime && <div><dt>Suất chiếu</dt><dd>{formatTicketShowtime(booking)}</dd></div>}
+        {seats.length > 0 && <div><dt>Ghế</dt><dd>{seats.join(', ')}</dd></div>}
+        {promotion && <div><dt>Khuyến mãi</dt><dd>{promotion}</dd></div>}
+        {used > 0 && <div><dt>Điểm đã dùng</dt><dd>{formatBookingLoyaltyPoints(used)}</dd></div>}
+        {earned > 0 && <div><dt>{status.confirmed ? 'Điểm thưởng' : 'Dự kiến tích'}</dt><dd>{formatBookingLoyaltyPoints(earned)}</dd></div>}
+      </dl>
+      <footer>
+        {(booking || paymentSession?.amount != null) && (
+          <p>Tổng tiền <strong>{formatCurrency(paymentSession?.amount ?? getBookingPayableAmount(booking))}</strong></p>
+        )}
+        <Link className="cinema-secondary-action" to={href}
+          aria-label={`${paymentPage ? 'Xem đơn đặt vé' : 'Xem chi tiết vé'} ${formatBookingCode(id)}`}>
+          {paymentPage ? 'Xem đơn đặt vé' : 'Xem chi tiết vé'}
+        </Link>
+      </footer>
+    </article>
+  )
 }
 
-function formatShowtimeRange(booking) {
-  const start = booking?.showtimeStartDateTime
-  const end = booking?.showtimeEndDateTime
-  if (!start && !end) return '—'
-  if (start && end) return `${formatDateTime(start)} → ${formatDateTime(end)}`
-  return formatDateTime(start || end)
-}
-
-function shortId(id) {
-  if (!id) return '—'
-  return String(id).slice(0, 8).toUpperCase()
-}
-
-function seatsText(booking) {
-  const seats = booking?.seatItems?.map((seat) => seat.seatCode).filter(Boolean) || []
-  return seats.length ? seats.join(', ') : '—'
-}
-
-function BookingHistory() {
-  const toast = useToast()
-  const navigate = useNavigate()
+export default function BookingHistory() {
+  const isCustomer = isCustomerRole()
   const [listType, setListType] = useState('history')
   const [rows, setRows] = useState([])
   const [keyword, setKeyword] = useState('')
@@ -89,236 +74,146 @@ function BookingHistory() {
   const [hasNext, setHasNext] = useState(false)
   const [hasPrevious, setHasPrevious] = useState(false)
   const [loading, setLoading] = useState(true)
-
-  const isActiveList = listType === 'active'
-  const listMeta = CUSTOMER_BOOKING_LIST_META[listType] || CUSTOMER_BOOKING_LIST_META.active
-  const tableColSpan = 12
+  const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [recentBooking, setRecentBooking] = useState(null)
+  const [recentPayment, setRecentPayment] = useState(null)
+  const wasWaiting = useRef(false)
+  const [recentId] = useState(() => {
+    const saved = readJsonStorage(BOOKING_RESULT_STORAGE_KEY)
+    const owner = readAuthUser()?.id
+    return owner && saved?.ownerUserId === owner ? saved.booking?.id : null
+  })
+  const recentStatus = resolveTicketState(recentBooking, recentPayment)
+  useBookingUpdates(isCustomer ? recentId : null, {
+    poll: recentStatus.waiting || recentStatus.canPay,
+    loadBookingImmediately: true,
+    setBooking: setRecentBooking,
+    setPaymentSession: setRecentPayment,
+  })
 
   useEffect(() => {
     document.title = 'Vé của tôi - CinemaStar'
   }, [])
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedKeyword(keyword.trim()), 400)
-    return () => clearTimeout(t)
+    const timer = window.setTimeout(() => {
+      setDebouncedKeyword(keyword.trim())
+      setPage(1)
+    }, 400)
+    return () => window.clearTimeout(timer)
   }, [keyword])
 
   useEffect(() => {
-    setPage(1)
-  }, [debouncedKeyword, listType])
+    if (wasWaiting.current && recentStatus.confirmed) setRefresh((value) => value + 1)
+    wasWaiting.current = recentStatus.waiting
+  }, [recentStatus.waiting, recentStatus.confirmed])
 
   useEffect(() => {
-    let cancelled = false
-    const ac = new AbortController()
-    setLoading(true)
-
-    if (!isCustomerRole()) {
-      if (!cancelled) {
-        setRows([])
-        setLoading(false)
-      }
-      return () => {
-        cancelled = true
-        ac.abort()
-      }
+    if (!isCustomer) {
+      setLoading(false)
+      return undefined
     }
 
-    const body = buildBookingsSearchBody({
-      page,
-      size: PAGE_SIZE,
-      keyword: debouncedKeyword,
-    })
+    const controller = new AbortController()
+    const { signal } = controller
+    setLoading(true)
+    setError('')
 
-    ;(async () => {
+    async function load() {
       try {
-        const data = await searchMyBookingsByListType(listType, body, { signal: ac.signal })
-        if (cancelled) return
+        const data = await searchMyBookingsByListType(listType, buildBookingsSearchBody({
+          page, size: PAGE_SIZE, keyword: debouncedKeyword,
+        }), { signal })
+        if (signal.aborted) return
         setRows(data?.data || [])
         setTotalPages(data?.totalPages ?? 0)
         setTotalElements(data?.totalElements ?? 0)
         setHasNext(Boolean(data?.hasNext))
         setHasPrevious(Boolean(data?.hasPrevious))
-      } catch (e) {
-        if (cancelled || e?.name === 'AbortError') return
-        toast.error(e?.message || 'Không tải được danh sách đặt vé')
-        setRows([])
-        setTotalPages(0)
-        setTotalElements(0)
-        setHasNext(false)
-        setHasPrevious(false)
+      } catch (cause) {
+        if (!signal.aborted) {
+          setError(cause?.message || 'Không tải được danh sách đặt vé.')
+          setRows([])
+        }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       }
-    })()
-
-    return () => {
-      cancelled = true
-      ac.abort()
     }
-  }, [page, debouncedKeyword, listType, toast])
 
-  const isCustomer = isCustomerRole()
+    load()
+    return () => controller.abort()
+  }, [page, debouncedKeyword, listType, isCustomer, refresh])
 
-  const openBooking = (booking) => {
-    if (!booking?.id) return
-    if (isBookingUnpaid(booking)) {
-      navigate(`/booking/result?bookingId=${booking.id}`)
-      return
-    }
-    navigate(`/bookings/${booking.id}`)
-  }
-
-  const loadingLabel = useMemo(
-    () => (isActiveList ? 'Đang tải đơn đang xử lý...' : 'Đang tải vé đã thanh toán...'),
-    [isActiveList],
-  )
+  const listMeta = CUSTOMER_BOOKING_LIST_META[listType]
+  const showRecent = !debouncedKeyword && recentId &&
+    (recentStatus.waiting || recentStatus.needsReview) &&
+    (loading || !rows.some((row) => row.id === recentId))
 
   return (
-    <div className={PAGE_SHELL}>
-      <AppHeader />
-      <main className={`${PAGE_MAIN} space-y-8`}>
-        <header className={`flex flex-col gap-4 p-6 shadow-xl shadow-primary/10 md:p-8 ${BOOKING_HERO}`}>
-          <div>
-            <Text variant="h1" className={`text-4xl ${BOOKING_TITLE_BLACK}`}>
-              Vé của tôi
-            </Text>
-            <p className={`mt-2 ${BOOKING_MUTED}`}>{listMeta.description}</p>
-          </div>
-          <div className="relative z-20 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <CustomSelect
-              name="bookingListType"
-              value={listType}
-              onChange={(e) => setListType(e.target.value)}
-              options={CUSTOMER_BOOKING_LIST_OPTIONS}
-            />
-            <Input
-              name="bookingSearch"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm mã đơn, tên phim..."
-              icon="search"
-            />
-          </div>
-        </header>
-
-        <section className={`overflow-hidden ${BOOKING_PANEL_SOFT}`}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1280px] text-left">
-              <thead className={`text-sm ${BOOKING_BORDER_B} bg-slate-50 dark:bg-white/5 ${BOOKING_TEXT}`}>
-                <tr>
-                  <th className="px-5 py-4">Mã</th>
-                  <th className="px-5 py-4">Rạp</th>
-                  <th className="px-5 py-4">Phim</th>
-                  <th className="px-5 py-4">Phòng chiếu</th>
-                  <th className="px-5 py-4">Suất chiếu</th>
-                  <th className="px-5 py-4">Ghế</th>
-                  <th className="px-5 py-4">Mã giảm giá</th>
-                  <th className="px-5 py-4">Điểm dùng</th>
-                  <th className="px-5 py-4">Điểm tích</th>
-                  <th className="px-5 py-4">Tổng tiền</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Thanh toán</th>
-                  <th className="px-5 py-4">Ngày tạo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/10">
-                {loading ? (
-                  <tr>
-                    <td className={`px-5 py-8 text-center ${BOOKING_MUTED}`} colSpan={tableColSpan}>
-                      {loadingLabel}
-                    </td>
-                  </tr>
-                ) : null}
-                {!loading && !isCustomer ? (
-                  <tr>
-                    <td className={`px-5 py-8 text-center ${BOOKING_MUTED}`} colSpan={tableColSpan}>
-                      Chỉ tài khoản khách hàng mới xem được vé cá nhân.
-                    </td>
-                  </tr>
-                ) : null}
-                {!loading && isCustomer && rows.length === 0 ? (
-                  <tr>
-                    <td className={`px-5 py-8 text-center ${BOOKING_MUTED}`} colSpan={tableColSpan}>
-                      {listMeta.empty}
-                    </td>
-                  </tr>
-                ) : null}
-                {!loading && isCustomer
-                  ? rows.map((booking) => (
-                      <tr
-                        key={booking.id}
-                        className={`cursor-pointer text-sm hover:bg-slate-50 dark:hover:bg-white/5 ${BOOKING_TEXT}`}
-                        onClick={() => openBooking(booking)}
-                      >
-                        <td className={`px-5 py-4 font-mono font-bold ${BOOKING_TITLE_BLACK}`}>
-                          {shortId(booking.id)}
-                        </td>
-                        <td className={`px-5 py-4 font-medium ${BOOKING_TITLE}`}>
-                          {getBookingCinemaName(booking)}
-                        </td>
-                        <td className={`px-5 py-4 font-semibold ${BOOKING_TITLE}`}>
-                          {booking.filmTitle || '—'}
-                        </td>
-                        <td className={`px-5 py-4 font-medium ${BOOKING_TITLE}`}>
-                          {getBookingHallName(booking)}
-                        </td>
-                        <td className={`px-5 py-4 text-xs ${BOOKING_MUTED}`}>
-                          {formatShowtimeRange(booking)}
-                        </td>
-                        <td className="px-5 py-4">{seatsText(booking)}</td>
-                        <td className={`px-5 py-4 text-xs ${BOOKING_MUTED}`}>
-                          {getBookingPromotionLabel(booking) || '—'}
-                        </td>
-                        <td className="px-5 py-4 tabular-nums text-violet-600 dark:text-violet-300">
-                          {formatBookingLoyaltyPoints(getBookingLoyaltyPointsUsed(booking))}
-                        </td>
-                        <td className="px-5 py-4 tabular-nums text-amber-600 dark:text-amber-300">
-                          {formatBookingLoyaltyPoints(getBookingLoyaltyPointsEarned(booking))}
-                        </td>
-                        <td className="px-5 py-4 font-bold text-primary">
-                          {formatCurrency(getBookingPayableAmount(booking))}
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-bold ${
-                              PAYMENT_STATUS_BADGE_CLASS[booking.paymentStatus] || ''
-                            }`}
-                          >
-                            {PAYMENT_STATUS_LABEL_VI[booking.paymentStatus] || booking.paymentStatus}
-                          </span>
-                        </td>
-                        <td className={`px-5 py-4 text-xs ${BOOKING_MUTED}`}>
-                          {formatDateTime(booking.timeCreated)}
-                        </td>
-                      </tr>
-                    ))
-                  : null}
-              </tbody>
-            </table>
-          </div>
-
-          {!loading && rows.length > 0 && (
-            <div className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${BOOKING_BORDER_T}`}>
-              <Text variant="small" className={`text-sm ${BOOKING_MUTED}`}>
-                {totalElements > 0
-                  ? `Hiển thị ${rows.length} / ${totalElements} đơn — ${listMeta.title}`
-                  : `Đang hiển thị ${rows.length} đơn — ${listMeta.title}`}
-              </Text>
-              <PagePagination
-                page={page}
-                totalPages={totalPages}
-                hasNext={hasNext}
-                hasPrevious={hasPrevious}
-                loading={loading}
-                onPageChange={setPage}
-                className="self-end sm:self-auto"
+    <CinemaPage>
+      <main id="cinema-content" className="cinema-content cinema-ticket-page" tabIndex={-1}>
+        <h1 className="cinema-page-title">Vé của tôi</h1>
+        {isCustomer ? (
+          <>
+            <section className="cinema-panel cinema-step-panel cinema-ticket-filters" aria-label="Lọc vé">
+              <div className="cinema-ticket-list-options" role="group" aria-label="Loại đơn đặt vé">
+                {CUSTOMER_BOOKING_LIST_OPTIONS.map(({ value, label }) => (
+                  <button type="button" key={value} aria-pressed={listType === value} className="cinema-booking-option"
+                    onClick={() => { setListType(value); setPage(1) }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Input
+                id="booking-history-search"
+                label="Tìm vé"
+                name="bookingSearch"
+                type="search"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="Tìm mã đơn, tên phim…"
+                icon="search"
               />
-            </div>
-          )}
-        </section>
+            </section>
+
+            {showRecent && (
+              <div className="cinema-ticket-recent">
+                <TicketCard id={recentId} booking={recentBooking} paymentSession={recentPayment} recent />
+              </div>
+            )}
+
+            <section aria-busy={loading} aria-label={listMeta.title}>
+              {loading ? <p className="cinema-panel cinema-empty" role="status">Đang tải vé…</p> : error ? (
+                <div className="cinema-panel cinema-empty" role="alert">
+                  <p>{error}</p>
+                  <button type="button" className="cinema-secondary-action" onClick={() => setRefresh((value) => value + 1)}>Thử lại</button>
+                </div>
+              ) : rows.length === 0 ? (
+                !showRecent && <p className="cinema-panel cinema-empty">{listMeta.empty}</p>
+              ) : (
+                <>
+                  <div className="cinema-ticket-list">
+                    {rows.map((row) => {
+                      const isRecent = row.id === recentId
+                      return (
+                        <TicketCard key={row.id} id={row.id}
+                          booking={isRecent ? recentBooking || row : row}
+                          paymentSession={isRecent ? recentPayment : undefined} />
+                      )
+                    })}
+                  </div>
+                  <div className="cinema-ticket-pagination">
+                    <p>{totalElements > 0 ? `${rows.length} / ${totalElements}` : rows.length} đơn đặt vé</p>
+                    <PagePagination page={page} totalPages={totalPages} hasNext={hasNext}
+                      hasPrevious={hasPrevious} onPageChange={setPage} />
+                  </div>
+                </>
+              )}
+            </section>
+          </>
+        ) : <p className="cinema-panel cinema-empty">Chỉ tài khoản khách hàng mới xem được vé cá nhân.</p>}
       </main>
-      <AppFooter />
-    </div>
+    </CinemaPage>
   )
 }
-
-export default BookingHistory

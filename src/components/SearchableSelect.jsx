@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useId, useRef, useCallback } from 'react'
 import Icon from './Icon'
 
 function SearchableSelect({
@@ -22,6 +22,7 @@ function SearchableSelect({
   onOpen,
 }) {
   const [open, setOpen] = useState(false)
+  const controlId = useId()
   const [search, setSearch] = useState('')
   const containerRef = useRef(null)
   const inputRef = useRef(null)
@@ -119,7 +120,7 @@ function SearchableSelect({
   return (
     <div className="space-y-2" ref={containerRef}>
       {label ? (
-        <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block ml-1">
+        <label htmlFor={controlId} className="text-sm font-medium text-slate-700 dark:text-slate-300 block ml-1">
           {label}
         </label>
       ) : null}
@@ -131,6 +132,7 @@ function SearchableSelect({
           />
         ) : null}
         <input
+          id={controlId}
           type="text"
           ref={inputRef}
           value={inputValue}
@@ -146,13 +148,15 @@ function SearchableSelect({
             setSearch('')
             searchRef.current = ''
           }}
-          placeholder={loading ? 'Đang tải...' : placeholder}
+          placeholder={loading ? 'Đang tải...' : open ? searchPlaceholder : placeholder}
           className={`surface-input w-full rounded-lg border py-3.5 pr-12 transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-white ${
             icon ? 'pl-12' : 'pl-4'
           } ${className}`}
         />
         <button
           type="button"
+          aria-label={`${open ? 'Đóng' : 'Mở'} danh sách ${label || name}`}
+          aria-expanded={open}
           disabled={disabled}
           onClick={() => {
             if (disabled) return
@@ -177,7 +181,7 @@ function SearchableSelect({
           <div
             ref={listRef}
             onScroll={handleListScroll}
-            className="themed-scrollbar dropdown-scrollbar absolute z-20 mt-2 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200/80 dark:border-primary/15 bg-white/95 dark:bg-slate-900/95 shadow-2xl shadow-black/20 backdrop-blur-sm"
+            className="cinema-dropdown themed-scrollbar dropdown-scrollbar absolute z-20 mt-2 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200/80 dark:border-primary/15 bg-white/95 dark:bg-slate-900/95 shadow-2xl shadow-black/20 backdrop-blur-sm"
           >
             {loading && filteredOptions.length === 0 ? (
               <div className="px-4 py-2 text-sm text-slate-500">Đang tải...</div>

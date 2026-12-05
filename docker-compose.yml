@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        VITE_CINEMA_API_BASE_URL: ${VITE_CINEMA_API_BASE_URL:-}
     image: cinemastar-fe:latest
     container_name: cinemastar-fe
     ports:

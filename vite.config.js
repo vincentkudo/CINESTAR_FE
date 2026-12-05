@@ -1,8 +1,6 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-
-const CINEMA_API_TARGET = 'https://cinema-api.duckdns.org'
-const CHATBOT_TARGET = process.env.VITE_CHATBOT_PROXY_TARGET || 'https://cinema-api.duckdns.org'
+import { normalizeBackendOrigin } from './src/api/config/backendUrl'
 
 /** Set-Cookie từ BE → lưu trên localhost để browser gửi kèm /chatbot (dev). */
 function rewriteSetCookieForLocalhost(proxyRes) {
@@ -16,34 +14,31 @@ function rewriteSetCookieForLocalhost(proxyRes) {
   )
 }
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      // Dev: Cinema API cùng origin → cookie login lưu trên localhost, chatbot đọc được qua proxy.
-      '/api': {
-        target: CINEMA_API_TARGET,
-        changeOrigin: true,
-        secure: true,
-        configure: (proxy) => {
-          proxy.on('proxyRes', rewriteSetCookieForLocalhost)
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const target = normalizeBackendOrigin(env.VITE_CINEMA_API_BASE_URL)
+
+  return {
+    plugins: [react()],
+    server: {
+      proxy: target ? {
+        // Giữ request và cookie cùng origin khi phát triển trên localhost.
+        '/api': {
+          target,
+          changeOrigin: true,
+          secure: true,
+          configure: (proxy) => {
+            proxy.on('proxyRes', rewriteSetCookieForLocalhost)
+          },
         },
-      },
-      '/media': {
-        target: CINEMA_API_TARGET,
-        changeOrigin: true,
-        secure: true,
-      },
-      '/chatbot': {
-        target: CHATBOT_TARGET,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/chatbot/, ''),
-      },
+        '/media': { target, changeOrigin: true, secure: true },
+        '/chatbot': {
+          target,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/chatbot/, ''),
+        },
+      } : undefined,
     },
-  },
-  preview: {
-    host: true,
-    port: process.env.PORT,
-    allowedHosts: ['cinemastar.onrender.com'],
-  },
+    preview: { host: true, port: process.env.PORT },
+  }
 })
