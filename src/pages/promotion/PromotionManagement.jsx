@@ -29,23 +29,29 @@ import {
   PROMOTION_STATUS_OPTIONS,
 } from '../../constants/promotionOptions'
 import {
+  formatPromotionDateTime,
   formatPromotionEligibility,
   formatPromotionUsage,
+  getPromotionValidity,
 } from '../../utils/promotionDisplay'
 
 const PAGE_SIZE = 12
+const PROMOTION_VALIDITY = {
+  UPCOMING: { label: 'Chưa bắt đầu', color: 'text-sky-700 dark:text-sky-300' },
+  CURRENT: { label: 'Đang hiệu lực', color: 'text-emerald-700 dark:text-emerald-400' },
+  EXPIRED: { label: 'Hết hạn', color: 'text-red-700 dark:text-red-400' },
+  EXHAUSTED: { label: 'Hết lượt', color: 'text-amber-700 dark:text-amber-300' },
+}
 
-function formatDateTime(value) {
-  if (!value) return '—'
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return String(value)
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+function renderPromotionValidity(row) {
+  const validity = PROMOTION_VALIDITY[getPromotionValidity(row)]
+  return (
+    <>
+      <p>{formatPromotionDateTime(row.startAt)}</p>
+      <p>→ {formatPromotionDateTime(row.endAt)}</p>
+      {validity && <p className={`mt-1 text-xs font-bold ${validity.color}`}>{validity.label}</p>}
+    </>
+  )
 }
 
 function formatDiscount(row) {
@@ -282,13 +288,7 @@ function PromotionManagement() {
                           </p>
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                          <p>{formatDateTime(row.startAt)}</p>
-                          <p>→ {formatDateTime(row.endAt)}</p>
-                          {row.activeNow ? (
-                            <span className="mt-1 inline-flex text-xs font-bold text-emerald-500">
-                              Đang hiệu lực
-                            </span>
-                          ) : null}
+                          {renderPromotionValidity(row)}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
                           {formatPromotionEligibility(row)}
