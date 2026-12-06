@@ -3,6 +3,11 @@ import Icon from './Icon'
 
 const COLLAPSED_ROW_LIMIT = 4
 
+function normalizeSelectedName(value) {
+  return String(value).toLowerCase().normalize('NFD')
+    .replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim().replace(/\s+/g, ' ')
+}
+
 function SearchableMultiSelect({
   label,
   name,
@@ -27,6 +32,7 @@ function SearchableMultiSelect({
   const inputId = useId()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [selectedSearch, setSelectedSearch] = useState('')
   const [showAllSelected, setShowAllSelected] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
@@ -59,10 +65,14 @@ function SearchableMultiSelect({
       }),
     [values, options],
   )
-  const hiddenSelectedCount = Math.max(0, selectedItems.length - COLLAPSED_ROW_LIMIT)
-  const visibleSelectedItems = hiddenSelectedCount && !showAllSelected
-    ? selectedItems.slice(0, COLLAPSED_ROW_LIMIT)
+  const selectedKeyword = normalizeSelectedName(selectedSearch)
+  const filteredSelectedItems = selectedKeyword
+    ? selectedItems.filter(({ label }) => normalizeSelectedName(label).includes(selectedKeyword))
     : selectedItems
+  const hiddenSelectedCount = Math.max(0, filteredSelectedItems.length - COLLAPSED_ROW_LIMIT)
+  const visibleSelectedItems = hiddenSelectedCount && !showAllSelected
+    ? filteredSelectedItems.slice(0, COLLAPSED_ROW_LIMIT)
+    : filteredSelectedItems
   const selectedListId = `${inputId}-selected`
 
   useEffect(() => {
@@ -112,13 +122,16 @@ function SearchableMultiSelect({
   const removeValue = (optionValue) => {
     if (disabled) return
     const id = String(optionValue)
-    emitChange((values || []).filter((value) => String(value) !== id))
+    const nextValues = (values || []).filter((value) => String(value) !== id)
+    if (!nextValues.length) setSelectedSearch('')
+    emitChange(nextValues)
   }
 
   const clearAllValues = () => {
     if (disabled || selectedSet.size === 0) return
     emitChange([])
     setSearch('')
+    setSelectedSearch('')
   }
 
   useEffect(() => {
@@ -254,6 +267,7 @@ function SearchableMultiSelect({
               <div className="mb-3 flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
                   Đã chọn {selectedItems.length}
+                  {selectedKeyword ? ` · Khớp ${filteredSelectedItems.length}` : ''}
                 </span>
                 {!disabled ? (
                   <button
@@ -266,34 +280,55 @@ function SearchableMultiSelect({
                 ) : null}
               </div>
 
-              <ul
-                id={selectedListId}
-                className={`m-0 list-none divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)] p-0 ${showAllSelected && hiddenSelectedCount ? 'themed-scrollbar max-h-56 overflow-y-auto' : ''}`}
-              >
-                {visibleSelectedItems.map((item) => {
-                  const removeAction = getSelectedRemoveAction
-                    ? getSelectedRemoveAction(item.value)
-                    : !disabled && (() => removeValue(item.value))
-                  return (
-                    <li
-                      key={item.value}
-                      className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                    >
-                      <span className="min-w-0 break-words">{item.label}</span>
-                      {removeAction ? (
-                        <button
-                          type="button"
-                          aria-label={`${selectedRemoveLabel} ${item.label}`}
-                          onClick={removeAction}
-                          className="shrink-0 rounded-lg border border-[var(--cinema-border)] px-3 py-1.5 text-xs font-semibold hover:bg-primary/10"
-                        >
-                          {selectedRemoveLabel}
-                        </button>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
+              {(selectedItems.length > 1 || selectedSearch) && (
+                <input
+                  type="search"
+                  aria-label={`Lọc ${selectedItemName} đã chọn theo tên`}
+                  aria-controls={visibleSelectedItems.length > 0 ? selectedListId : undefined}
+                  placeholder="Lọc theo tên..."
+                  value={selectedSearch}
+                  onFocus={() => setOpen(false)}
+                  onChange={(event) => setSelectedSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.preventDefault()
+                  }}
+                  className="mb-2 w-full rounded-lg border border-[var(--cinema-border)] bg-transparent px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+              )}
+              {visibleSelectedItems.length === 0 ? (
+                <p role="status" className="rounded-lg border border-[var(--cinema-border)] px-3 py-2 text-sm text-slate-500 dark:text-slate-400">
+                  Không tìm thấy tên phù hợp.
+                </p>
+              ) : (
+                <ul
+                  id={selectedListId}
+                  className={`m-0 list-none divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)] p-0 ${showAllSelected && hiddenSelectedCount ? 'themed-scrollbar max-h-56 overflow-y-auto' : ''}`}
+                >
+                  {visibleSelectedItems.map((item) => {
+                    const removeAction = getSelectedRemoveAction
+                      ? getSelectedRemoveAction(item.value)
+                      : !disabled && (() => removeValue(item.value))
+                    return (
+                      <li
+                        key={item.value}
+                        className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                      >
+                        <span className="min-w-0 break-words">{item.label}</span>
+                        {removeAction ? (
+                          <button
+                            type="button"
+                            aria-label={`${selectedRemoveLabel} ${item.label}`}
+                            onClick={removeAction}
+                            className="shrink-0 rounded-lg border border-[var(--cinema-border)] px-3 py-1.5 text-xs font-semibold hover:bg-primary/10"
+                          >
+                            {selectedRemoveLabel}
+                          </button>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
               {hiddenSelectedCount > 0 && (
                 <button
                   type="button"
