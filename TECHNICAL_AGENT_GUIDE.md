@@ -67,3 +67,4 @@
 - Bảng mã giảm giá hiển thị Chưa bắt đầu, Đang hiệu lực, Hết hạn hoặc Hết lượt dưới khoảng ngày trong cột Hiệu lực. `promotionDisplay.js` hiểu giờ không kèm múi giờ là giờ Việt Nam. Cột Trạng thái tiếp tục hiển thị cấu hình Hoạt động hoặc Tắt.
 - `SearchableMultiSelect.jsx` hiển thị các lựa chọn theo hàng ở mọi nơi sử dụng, gồm phim và rạp áp dụng, diễn viên, thể loại, nhân viên và bộ lọc doanh thu. Danh sách hiện bốn mục đầu và mở rộng trong vùng cuộn khi cần.
 - Khi có từ hai mục đã chọn, bộ chọn có ô Lọc theo tên hỗ trợ tìm tiếng Việt không dấu. Bộ lọc chạy trên các mục đã chọn trong trình duyệt và giữ nguyên tổng số lựa chọn.
+- Mục Nhân viên chiếm một hàng hết chiều rộng phần nhân sự. Trang chi tiết dùng danh sách chỉ xem có lọc tên và thu gọn đồng nhất với bộ chọn nhiều ở trang chỉnh sửa.

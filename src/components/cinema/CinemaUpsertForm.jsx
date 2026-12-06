@@ -236,18 +236,12 @@ function CinemaUpsertForm({
     })
   }, [form.managerId])
 
-  const viewStaffLabels = useMemo(
-    () =>
-      normalizeStaffIds(detail?.staffIds)
-        .map(
-          (staffId) =>
-            staffOptions.find((opt) => String(opt.value) === staffId)?.tagLabel ||
-            staffOptions.find((opt) => String(opt.value) === staffId)?.label ||
-            staffId,
-        )
-        .filter(Boolean),
-    [detail?.staffIds, staffOptions],
-  )
+  const viewStaffIds = normalizeStaffIds(detail?.staffIds)
+  const viewStaffOptions = viewStaffIds.map((staffId) => {
+    const option = staffOptions.find((item) => String(item.value) === staffId)
+    const name = option?.tagLabel || option?.label
+    return { value: staffId, label: name && name !== staffId ? name : 'Chưa rõ tên' }
+  })
 
   const title = isView ? 'Chi tiết rạp' : isEdit ? 'Chỉnh sửa rạp' : 'Tạo rạp mới'
   const subtitle = isView
@@ -532,26 +526,28 @@ function CinemaUpsertForm({
                   Nhân sự & hệ thống
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Quản lý phụ trách"
-                    name="managerName"
-                    value={detail?.managerName || '—'}
-                    onChange={() => {}}
-                    icon="badge"
-                    disabled
-                    readOnly
-                  />
-                  <Input
-                    label="Nhân viên"
-                    selectedItemName="nhân viên"
-                    name="staffNames"
-                    multilineReadOnly
-                    value={viewStaffLabels.length ? viewStaffLabels.join(', ') : '—'}
-                    onChange={() => {}}
-                    icon="groups"
-                    disabled
-                    readOnly
-                  />
+                  <div className="md:col-span-2">
+                    <Input
+                      label="Quản lý phụ trách"
+                      name="managerName"
+                      value={detail?.managerName || '—'}
+                      onChange={() => {}}
+                      icon="badge"
+                      disabled
+                      readOnly
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <SearchableMultiSelect
+                      label="Nhân viên"
+                      selectedItemName="nhân viên"
+                      name="staffIds"
+                      values={viewStaffIds}
+                      options={viewStaffOptions}
+                      placeholder="Chưa có nhân viên"
+                      readOnly
+                    />
+                  </div>
                   <Input
                     label="Ngày tạo"
                     name="createdAt"
@@ -599,6 +595,7 @@ function CinemaUpsertForm({
                   />
                   <SearchableMultiSelect
                     label="Nhân viên"
+                    selectedItemName="nhân viên"
                     name="staffIds"
                     values={form.staffIds}
                     onChange={handleStaffChange}

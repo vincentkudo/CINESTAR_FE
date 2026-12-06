@@ -18,7 +18,8 @@ function SearchableMultiSelect({
   placeholder = 'Chọn',
   searchPlaceholder = 'Nhập để tìm...',
   className = '',
-  disabled = false,
+  disabled: disabledProp = false,
+  readOnly = false,
   getSelectedRemoveAction,
   selectedItemName = 'mục',
   selectedRemoveLabel = 'Bỏ chọn',
@@ -29,6 +30,8 @@ function SearchableMultiSelect({
   hasMore = false,
   loadingMore = false,
 }) {
+  const disabled = disabledProp || readOnly
+  const FieldLabel = readOnly ? 'p' : 'label'
   const inputId = useId()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -201,16 +204,16 @@ function SearchableMultiSelect({
   return (
     <div className="space-y-2" ref={containerRef}>
       {label ? (
-        <label htmlFor={inputId} className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+        <FieldLabel htmlFor={readOnly ? undefined : inputId} className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
           {label}
-        </label>
+        </FieldLabel>
       ) : null}
 
       <div className="relative">
         <div
           className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 dark:border-primary/15 dark:bg-slate-900/90 ${className}`}
         >
-          <div className="relative">
+          {!readOnly && <div className="relative">
             {icon ? (
               <Icon
                 name={icon}
@@ -260,8 +263,11 @@ function SearchableMultiSelect({
                 className={`text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`}
               />
             </button>
-          </div>
+          </div>}
 
+          {readOnly && selectedItems.length === 0 && (
+            <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{placeholder}</p>
+          )}
           {selectedItems.length > 0 ? (
             <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-primary/10 dark:bg-slate-950/20">
               <div className="mb-3 flex items-center justify-between gap-3">
