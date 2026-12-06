@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Icon from './Icon'
 
 function SearchableMultiSelect({
@@ -12,6 +12,7 @@ function SearchableMultiSelect({
   searchPlaceholder = 'Nhập để tìm...',
   className = '',
   disabled = false,
+  getSelectedRemoveAction,
   loading = false,
   serverSearch = false,
   onSearchChange,
@@ -19,6 +20,7 @@ function SearchableMultiSelect({
   hasMore = false,
   loadingMore = false,
 }) {
+  const inputId = useId()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const containerRef = useRef(null)
@@ -176,7 +178,7 @@ function SearchableMultiSelect({
   return (
     <div className="space-y-2" ref={containerRef}>
       {label ? (
-        <label className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+        <label htmlFor={inputId} className="ml-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
           {label}
         </label>
       ) : null}
@@ -193,6 +195,7 @@ function SearchableMultiSelect({
               />
             ) : null}
             <input
+              id={inputId}
               type="text"
               ref={inputRef}
               value={search}
@@ -254,24 +257,29 @@ function SearchableMultiSelect({
               </div>
 
               <div className="flex flex-wrap gap-2.5">
-                {selectedItems.map((item) => (
-                  <span
-                    key={item.value}
-                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm shadow-primary/5 dark:bg-slate-900/80"
-                  >
-                    <span className="max-w-[220px] truncate">{item.label}</span>
-                    {!disabled ? (
-                      <button
-                        type="button"
-                        aria-label={`Gỡ ${item.label}`}
-                        onClick={() => removeValue(item.value)}
-                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary"
-                      >
-                        <Icon name="close" className="text-[16px]" />
-                      </button>
-                    ) : null}
-                  </span>
-                ))}
+                {selectedItems.map((item) => {
+                  const removeAction = getSelectedRemoveAction
+                    ? getSelectedRemoveAction(item.value)
+                    : !disabled && (() => removeValue(item.value))
+                  return (
+                    <span
+                      key={item.value}
+                      className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm shadow-primary/5 dark:bg-slate-900/80"
+                    >
+                      <span className="max-w-[220px] truncate">{item.label}</span>
+                      {removeAction ? (
+                        <button
+                          type="button"
+                          aria-label={`Gỡ ${item.label}`}
+                          onClick={removeAction}
+                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary"
+                        >
+                          <Icon name="close" className="text-[16px]" />
+                        </button>
+                      ) : null}
+                    </span>
+                  )
+                })}
               </div>
             </div>
           ) : null}

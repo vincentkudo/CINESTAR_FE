@@ -383,6 +383,12 @@ function PromotionModal({
     }
   }
 
+  const getCinemaRemoveAction = (cinemaId) => {
+    if (submitting) return undefined
+    const cinema = selectedCinemas.find(({ id }) => String(id) === cinemaId)
+    return cinema ? () => setPendingCinemaRemoval(cinema) : undefined
+  }
+
   if (!isOpen) return null
 
   const title = isCreate ? 'Tạo mã giảm giá'
@@ -423,7 +429,7 @@ function PromotionModal({
                 {cinemaLookupFailed
                   ? 'Chưa xác minh được phạm vi rạp. Mở lại hộp thoại để thử lại.'
                   : canRemoveCinema
-                    ? 'Dùng nút Gỡ khỏi rạp trong mục Rạp áp dụng. Điều kiện chung do Admin quản lý.'
+                    ? 'Bấm dấu × cạnh tên rạp để ngừng áp dụng. Điều kiện chung do Admin quản lý.'
                     : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
               </p>
             )}
@@ -570,52 +576,24 @@ function PromotionModal({
               />
             ) : null}
 
-            {canRemoveCinema ? (
-              <section aria-labelledby={`${titleId}-cinemas`} className="space-y-2">
-                <h3 id={`${titleId}-cinemas`} className="text-sm font-medium">Rạp áp dụng</h3>
-                <ul className="divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)]">
-                  {form.cinemaIds.map((cinemaId) => {
-                    const cinema = selectedCinemas.find(({ id }) => String(id) === cinemaId)
-                    const name = cinema?.name || cinema?.code || (cinema ? 'Rạp áp dụng' : missingCinemaLabel)
-                    return (
-                      <li key={cinemaId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                        <span>{name}</span>
-                        {cinema && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            aria-label={`Gỡ khỏi rạp ${name}`}
-                            onClick={() => setPendingCinemaRemoval(cinema)}
-                            disabled={submitting}
-                          >
-                            Gỡ khỏi rạp
-                          </Button>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ) : (
-              <SearchableMultiSelect
-                label="Rạp áp dụng"
-                name="cinemaIds"
-                values={form.cinemaIds}
-                onChange={handleMultiChange}
-                options={cinemaOptions}
-                placeholder="Chọn rạp"
-                searchPlaceholder="Tìm rạp..."
-                icon="location_on"
-                disabled={readOnly}
-                serverSearch={!readOnly}
-                onSearchChange={onCinemaSearchChange}
-                onLoadMore={onCinemaLoadMore}
-                hasMore={cinemaHasMore}
-                loading={cinemaLoading}
-                loadingMore={cinemaLoadingMore}
-              />
-            )}
+            <SearchableMultiSelect
+              label="Rạp áp dụng"
+              name="cinemaIds"
+              values={form.cinemaIds}
+              onChange={handleMultiChange}
+              options={cinemaOptions}
+              placeholder="Chọn rạp"
+              searchPlaceholder="Tìm rạp..."
+              icon="location_on"
+              disabled={readOnly}
+              getSelectedRemoveAction={canRemoveCinema ? getCinemaRemoveAction : undefined}
+              serverSearch={!readOnly}
+              onSearchChange={onCinemaSearchChange}
+              onLoadMore={onCinemaLoadMore}
+              hasMore={cinemaHasMore}
+              loading={cinemaLoading}
+              loadingMore={cinemaLoadingMore}
+            />
 
             <SearchableMultiSelect
               label="Phim áp dụng (để trống = tất cả phim)"
