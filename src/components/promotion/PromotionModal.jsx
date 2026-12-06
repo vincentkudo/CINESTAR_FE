@@ -429,7 +429,7 @@ function PromotionModal({
                 {cinemaLookupFailed
                   ? 'Chưa xác minh được phạm vi rạp. Mở lại hộp thoại để thử lại.'
                   : canRemoveCinema
-                    ? 'Bấm dấu × cạnh tên rạp để ngừng áp dụng. Điều kiện chung do Admin quản lý.'
+                    ? 'Dùng nút Gỡ khỏi rạp để ngừng áp dụng tại rạp bạn phụ trách. Điều kiện chung do Admin quản lý.'
                     : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
               </p>
             )}
@@ -586,6 +586,7 @@ function PromotionModal({
               searchPlaceholder="Tìm rạp..."
               icon="location_on"
               disabled={readOnly}
+              selectedRowItemName="rạp"
               getSelectedRemoveAction={canRemoveCinema ? getCinemaRemoveAction : undefined}
               serverSearch={!readOnly}
               onSearchChange={onCinemaSearchChange}

@@ -63,5 +63,5 @@
 - Hộp thoại rộng tối đa 1.024 px trên desktop và giữ tiêu đề cùng các nút thao tác trong tầm nhìn khi cuộn.
 - `PromotionManagement.jsx` xác nhận phạm vi rạp theo nhóm trên mỗi trang. Quản lý có đủ phạm vi được sửa và xóa mã. Quản lý có một phần phạm vi được mở Sửa để ngừng áp dụng tại từng rạp mình phụ trách qua endpoint riêng của payment-service.
 - ESLint và build đã qua. Kiểm thử Chrome với API giả lập xác nhận B chỉ gỡ rạp 3 và A có nút lưu toàn bộ mã khi phạm vi còn rạp 1 và 2. Cần triển khai cùng phiên bản payment-service có API mới.
-- Mục Rạp áp dụng dùng cùng bộ chọn cho cả hai chế độ sửa. Với mã dùng chung, dấu × chỉ hiện ở rạp Quản lý còn phụ trách và mở xác nhận gỡ rạp. Các rạp ngoài phạm vi vẫn hiện trong danh sách để đối chiếu.
+- Mục Rạp áp dụng dùng cùng danh sách theo hàng cho cả hai chế độ sửa. Mặc định hiện tối đa bốn rạp và có thể mở rộng trong vùng cuộn. Với mã dùng chung, nút Gỡ khỏi rạp chỉ hiện ở rạp Quản lý còn phụ trách và mở xác nhận gỡ rạp.
 - Bảng mã giảm giá hiển thị Chưa bắt đầu, Đang hiệu lực, Hết hạn hoặc Hết lượt dưới khoảng ngày trong cột Hiệu lực. `promotionDisplay.js` hiểu giờ không kèm múi giờ là giờ Việt Nam. Cột Trạng thái tiếp tục hiển thị cấu hình Hoạt động hoặc Tắt.

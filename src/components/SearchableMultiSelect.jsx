@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Icon from './Icon'
 
+const COLLAPSED_ROW_LIMIT = 4
+
 function SearchableMultiSelect({
   label,
   name,
@@ -13,6 +15,7 @@ function SearchableMultiSelect({
   className = '',
   disabled = false,
   getSelectedRemoveAction,
+  selectedRowItemName,
   loading = false,
   serverSearch = false,
   onSearchChange,
@@ -23,6 +26,7 @@ function SearchableMultiSelect({
   const inputId = useId()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [showAllSelected, setShowAllSelected] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -54,6 +58,14 @@ function SearchableMultiSelect({
       }),
     [values, options],
   )
+  const selectedAsRows = Boolean(selectedRowItemName)
+  const hiddenSelectedCount = selectedAsRows ? Math.max(0, selectedItems.length - COLLAPSED_ROW_LIMIT) : 0
+  const visibleSelectedItems = hiddenSelectedCount && !showAllSelected
+    ? selectedItems.slice(0, COLLAPSED_ROW_LIMIT)
+    : selectedItems
+  const SelectedList = selectedAsRows ? 'ul' : 'div'
+  const SelectedItem = selectedAsRows ? 'li' : 'span'
+  const selectedListId = `${inputId}-selected`
 
   useEffect(() => {
     if (!serverSearch || !onSearchChange || !open) return undefined
@@ -256,31 +268,51 @@ function SearchableMultiSelect({
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap gap-2.5">
-                {selectedItems.map((item) => {
+              <SelectedList
+                id={selectedListId}
+                className={selectedAsRows
+                  ? `m-0 list-none divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)] p-0 ${showAllSelected && hiddenSelectedCount ? 'themed-scrollbar max-h-56 overflow-y-auto' : ''}`
+                  : 'flex flex-wrap gap-2.5'}
+              >
+                {visibleSelectedItems.map((item) => {
                   const removeAction = getSelectedRemoveAction
                     ? getSelectedRemoveAction(item.value)
                     : !disabled && (() => removeValue(item.value))
                   return (
-                    <span
+                    <SelectedItem
                       key={item.value}
-                      className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm shadow-primary/5 dark:bg-slate-900/80"
+                      className={selectedAsRows
+                        ? 'flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+                        : 'inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm shadow-primary/5 dark:bg-slate-900/80'}
                     >
-                      <span className="max-w-[220px] truncate">{item.label}</span>
+                      <span className={selectedAsRows ? 'min-w-0 break-words' : 'max-w-[220px] truncate'}>{item.label}</span>
                       {removeAction ? (
                         <button
                           type="button"
                           aria-label={`Gỡ ${item.label}`}
                           onClick={removeAction}
-                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary"
+                          className={selectedAsRows
+                            ? 'shrink-0 rounded-lg border border-[var(--cinema-border)] px-3 py-1.5 text-xs font-semibold hover:bg-primary/10'
+                            : 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary'}
                         >
-                          <Icon name="close" className="text-[16px]" />
+                          {selectedAsRows ? `Gỡ khỏi ${selectedRowItemName}` : <Icon name="close" className="text-[16px]" />}
                         </button>
                       ) : null}
-                    </span>
+                    </SelectedItem>
                   )
                 })}
-              </div>
+              </SelectedList>
+              {hiddenSelectedCount > 0 && (
+                <button
+                  type="button"
+                  aria-controls={selectedListId}
+                  aria-expanded={showAllSelected}
+                  className="mt-2 rounded px-1 py-1 text-sm font-semibold text-primary hover:underline"
+                  onClick={() => setShowAllSelected((show) => !show)}
+                >
+                  {showAllSelected ? 'Thu gọn' : `Xem thêm ${hiddenSelectedCount} ${selectedRowItemName}`}
+                </button>
+              )}
             </div>
           ) : null}
         </div>
