@@ -586,7 +586,8 @@ function PromotionModal({
               searchPlaceholder="Tìm rạp..."
               icon="location_on"
               disabled={readOnly}
-              selectedRowItemName="rạp"
+              selectedItemName="rạp"
+              selectedRemoveLabel="Gỡ khỏi rạp"
               getSelectedRemoveAction={canRemoveCinema ? getCinemaRemoveAction : undefined}
               serverSearch={!readOnly}
               onSearchChange={onCinemaSearchChange}
@@ -598,6 +599,7 @@ function PromotionModal({
 
             <SearchableMultiSelect
               label="Phim áp dụng (để trống = tất cả phim)"
+              selectedItemName="phim"
               name="filmIds"
               values={form.filmIds}
               onChange={handleMultiChange}

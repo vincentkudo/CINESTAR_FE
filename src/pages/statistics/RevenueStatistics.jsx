@@ -545,6 +545,7 @@ function RevenueStatistics() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <SearchableMultiSelect
               label="Rạp"
+              selectedItemName="rạp"
               name="cinemaIds"
               values={cinemaIds}
               onChange={(e) => setCinemaIds(Array.isArray(e.target.value) ? e.target.value : [])}
@@ -561,6 +562,7 @@ function RevenueStatistics() {
             />
             <SearchableMultiSelect
               label="Phim"
+              selectedItemName="phim"
               name="filmIds"
               values={filmIds}
               onChange={(e) => setFilmIds(Array.isArray(e.target.value) ? e.target.value : [])}
@@ -579,6 +581,7 @@ function RevenueStatistics() {
           {isPaymentFilm ? (
             <SearchableMultiSelect
               label="Đạo diễn"
+              selectedItemName="đạo diễn"
               name="directors"
               values={directors}
               onChange={(e) => setDirectors(Array.isArray(e.target.value) ? e.target.value : [])}

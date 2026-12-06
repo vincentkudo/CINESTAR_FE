@@ -15,7 +15,8 @@ function SearchableMultiSelect({
   className = '',
   disabled = false,
   getSelectedRemoveAction,
-  selectedRowItemName,
+  selectedItemName = 'mục',
+  selectedRemoveLabel = 'Bỏ chọn',
   loading = false,
   serverSearch = false,
   onSearchChange,
@@ -58,13 +59,10 @@ function SearchableMultiSelect({
       }),
     [values, options],
   )
-  const selectedAsRows = Boolean(selectedRowItemName)
-  const hiddenSelectedCount = selectedAsRows ? Math.max(0, selectedItems.length - COLLAPSED_ROW_LIMIT) : 0
+  const hiddenSelectedCount = Math.max(0, selectedItems.length - COLLAPSED_ROW_LIMIT)
   const visibleSelectedItems = hiddenSelectedCount && !showAllSelected
     ? selectedItems.slice(0, COLLAPSED_ROW_LIMIT)
     : selectedItems
-  const SelectedList = selectedAsRows ? 'ul' : 'div'
-  const SelectedItem = selectedAsRows ? 'li' : 'span'
   const selectedListId = `${inputId}-selected`
 
   useEffect(() => {
@@ -268,40 +266,34 @@ function SearchableMultiSelect({
                 ) : null}
               </div>
 
-              <SelectedList
+              <ul
                 id={selectedListId}
-                className={selectedAsRows
-                  ? `m-0 list-none divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)] p-0 ${showAllSelected && hiddenSelectedCount ? 'themed-scrollbar max-h-56 overflow-y-auto' : ''}`
-                  : 'flex flex-wrap gap-2.5'}
+                className={`m-0 list-none divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)] p-0 ${showAllSelected && hiddenSelectedCount ? 'themed-scrollbar max-h-56 overflow-y-auto' : ''}`}
               >
                 {visibleSelectedItems.map((item) => {
                   const removeAction = getSelectedRemoveAction
                     ? getSelectedRemoveAction(item.value)
                     : !disabled && (() => removeValue(item.value))
                   return (
-                    <SelectedItem
+                    <li
                       key={item.value}
-                      className={selectedAsRows
-                        ? 'flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
-                        : 'inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-white px-3 py-2 text-sm font-medium text-primary shadow-sm shadow-primary/5 dark:bg-slate-900/80'}
+                      className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
                     >
-                      <span className={selectedAsRows ? 'min-w-0 break-words' : 'max-w-[220px] truncate'}>{item.label}</span>
+                      <span className="min-w-0 break-words">{item.label}</span>
                       {removeAction ? (
                         <button
                           type="button"
-                          aria-label={`Gỡ ${item.label}`}
+                          aria-label={`${selectedRemoveLabel} ${item.label}`}
                           onClick={removeAction}
-                          className={selectedAsRows
-                            ? 'shrink-0 rounded-lg border border-[var(--cinema-border)] px-3 py-1.5 text-xs font-semibold hover:bg-primary/10'
-                            : 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary'}
+                          className="shrink-0 rounded-lg border border-[var(--cinema-border)] px-3 py-1.5 text-xs font-semibold hover:bg-primary/10"
                         >
-                          {selectedAsRows ? `Gỡ khỏi ${selectedRowItemName}` : <Icon name="close" className="text-[16px]" />}
+                          {selectedRemoveLabel}
                         </button>
                       ) : null}
-                    </SelectedItem>
+                    </li>
                   )
                 })}
-              </SelectedList>
+              </ul>
               {hiddenSelectedCount > 0 && (
                 <button
                   type="button"
@@ -310,7 +302,7 @@ function SearchableMultiSelect({
                   className="mt-2 rounded px-1 py-1 text-sm font-semibold text-primary hover:underline"
                   onClick={() => setShowAllSelected((show) => !show)}
                 >
-                  {showAllSelected ? 'Thu gọn' : `Xem thêm ${hiddenSelectedCount} ${selectedRowItemName}`}
+                  {showAllSelected ? 'Thu gọn' : `Xem thêm ${hiddenSelectedCount} ${selectedItemName}`}
                 </button>
               )}
             </div>

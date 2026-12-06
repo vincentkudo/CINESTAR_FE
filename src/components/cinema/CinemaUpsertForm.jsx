@@ -543,6 +543,7 @@ function CinemaUpsertForm({
                   />
                   <Input
                     label="Nhân viên"
+                    selectedItemName="nhân viên"
                     name="staffNames"
                     multilineReadOnly
                     value={viewStaffLabels.length ? viewStaffLabels.join(', ') : '—'}

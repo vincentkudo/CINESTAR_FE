@@ -374,6 +374,7 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
                     ) : (
                       <SearchableMultiSelect
                         label="Diễn viên"
+                        selectedItemName="diễn viên"
                         name="actorIds"
                         values={formData.actorIds}
                         onChange={handleMultiChange}
@@ -407,6 +408,7 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
                     ) : (
                       <SearchableMultiSelect
                         label="Thể loại"
+                        selectedItemName="thể loại"
                         name="typeIds"
                         values={formData.typeIds}
                         onChange={handleMultiChange}

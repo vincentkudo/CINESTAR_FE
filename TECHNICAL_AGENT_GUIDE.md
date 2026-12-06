@@ -65,3 +65,4 @@
 - ESLint và build đã qua. Kiểm thử Chrome với API giả lập xác nhận B chỉ gỡ rạp 3 và A có nút lưu toàn bộ mã khi phạm vi còn rạp 1 và 2. Cần triển khai cùng phiên bản payment-service có API mới.
 - Mục Rạp áp dụng dùng cùng danh sách theo hàng cho cả hai chế độ sửa. Mặc định hiện tối đa bốn rạp và có thể mở rộng trong vùng cuộn. Với mã dùng chung, nút Gỡ khỏi rạp chỉ hiện ở rạp Quản lý còn phụ trách và mở xác nhận gỡ rạp.
 - Bảng mã giảm giá hiển thị Chưa bắt đầu, Đang hiệu lực, Hết hạn hoặc Hết lượt dưới khoảng ngày trong cột Hiệu lực. `promotionDisplay.js` hiểu giờ không kèm múi giờ là giờ Việt Nam. Cột Trạng thái tiếp tục hiển thị cấu hình Hoạt động hoặc Tắt.
+- `SearchableMultiSelect.jsx` hiển thị các lựa chọn theo hàng ở mọi nơi sử dụng, gồm phim và rạp áp dụng, diễn viên, thể loại, nhân viên và bộ lọc doanh thu. Danh sách hiện bốn mục đầu và mở rộng trong vùng cuộn khi cần.
