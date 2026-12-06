@@ -15,6 +15,7 @@ function mapActorOption(item) {
 export function usePagedActorOptions({
   enabled = true,
   includeAll = false,
+  guest = false,
   allLabel = 'Tất cả diễn viên',
 } = {}) {
   const paged = usePagedSelectOptions({
@@ -22,7 +23,7 @@ export function usePagedActorOptions({
     fetchPage: async ({ page, size, keyword, signal }) => {
       const data = await searchActors(
         buildActorsSearchBody({ page, size, keyword }),
-        { signal },
+        { signal, guest },
       )
       return { items: data?.data || [], hasNext: data?.hasNext }
     },

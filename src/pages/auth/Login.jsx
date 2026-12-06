@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Input, useToast } from '../../components'
 import CinemaAuthLayout from '../../components/auth/CinemaAuthLayout'
-import { login, redirectToGoogleLogin } from '../../api/auth'
+import { clearStoredAuth, login, redirectToGoogleLogin } from '../../api/auth'
+import { getCurrentUser, USER_STORAGE_KEY } from '../../api/user'
+import { getAuthCookieForForward } from '../../utils/authCookieStorage'
 import { resetAuthSessionRedirecting } from '../../utils/authSession'
 
 function Login() {
@@ -11,11 +13,39 @@ function Login() {
   const [searchParams] = useSearchParams()
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [sessionCheck, setSessionCheck] = useState(() => (
+    localStorage.getItem(USER_STORAGE_KEY) || getAuthCookieForForward() ? 'checking' : 'signed-out'
+  ))
 
   useEffect(() => {
     resetAuthSessionRedirecting()
     document.title = 'Đăng nhập - CinemaStar'
   }, [])
+
+  useEffect(() => {
+    if (sessionCheck !== 'checking') return undefined
+    const controller = new AbortController()
+    getCurrentUser({ signal: controller.signal })
+      .then((user) => {
+        if (controller.signal.aborted) return
+        if (user) {
+          navigate('/movies', { replace: true })
+          return
+        }
+        clearStoredAuth()
+        setSessionCheck('signed-out')
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        if (error?.status === 401) {
+          clearStoredAuth()
+          setSessionCheck('signed-out')
+        } else {
+          setSessionCheck('failed')
+        }
+      })
+    return () => controller.abort()
+  }, [navigate, sessionCheck])
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -53,7 +83,7 @@ function Login() {
     try {
       const data = await login(formData.email, formData.password)
       toast.success(data?.message || 'Đăng nhập thành công!')
-      navigate('/movies')
+      navigate('/movies', { replace: true })
     } catch (err) {
       setFormError(err.message || 'Đăng nhập thất bại.')
     } finally {
@@ -63,6 +93,23 @@ function Login() {
 
   const handleGoogleAuth = () => {
     redirectToGoogleLogin()
+  }
+
+  if (sessionCheck !== 'signed-out') {
+    return (
+      <CinemaAuthLayout title="Kiểm tra phiên đăng nhập" layout="compact">
+        {sessionCheck === 'checking' ? (
+          <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+        ) : (
+          <>
+            <p role="alert">Chưa kiểm tra được phiên đăng nhập.</p>
+            <button type="button" className="cinema-secondary-action" onClick={() => setSessionCheck('checking')}>
+              Thử lại
+            </button>
+          </>
+        )}
+      </CinemaAuthLayout>
+    )
   }
 
   return (

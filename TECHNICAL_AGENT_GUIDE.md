@@ -48,3 +48,5 @@
 
 - `MovieList.jsx` dùng lại `QUERY /api/films/customer/search` cho danh mục khách, bỏ cookie và xử lý `401` ngay tại danh sách phim. Bộ lọc cho khách gồm diễn viên, đạo diễn, thể loại, độ tuổi, ngày chiếu và năm phát hành. Khách hàng đăng nhập giữ bộ lọc rạp và các danh sách chọn hiện có.
 - `film.js` chuyển năm phát hành thành khoảng ngày từ đầu đến cuối năm. Chrome với API giả lập ở 320 px đã kiểm tra kết quả, payload bộ lọc và trường hợp `401` không dẫn sang trang đăng nhập.
+- Trang Phim dùng các API tìm diễn viên, đạo diễn và thể loại để cung cấp lựa chọn cho khách. Frontend sinh các năm từ 1975 đến năm hiện tại, tự bổ sung năm mới.
+- `Login.jsx` xác minh phiên đã lưu qua `GET /users/me`, chuyển phiên hợp lệ về trang Phim bằng điều hướng thay thế và xóa trạng thái xác thực local nếu phiên hết hạn.

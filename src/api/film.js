@@ -66,7 +66,6 @@ export function buildFilmsCustomerSearchBody({
   director,
   releaseYear,
   status,
-  guest = false,
 }) {
   const body = buildFilmsSearchBody({ cursor, size, title, ageRating, status })
   const year = String(releaseYear ?? '').trim()
@@ -87,11 +86,11 @@ export function buildFilmsCustomerSearchBody({
   }
   const actorName = String(actor || '').trim()
   if (actorName) {
-    body.filterBy.push({ field: 'ACTOR', operator: guest ? 'LIKE' : 'EQ', value: actorName })
+    body.filterBy.push({ field: 'ACTOR', operator: 'EQ', value: actorName })
   }
   const directorName = String(director || '').trim()
   if (directorName) {
-    body.filterBy.push({ field: 'DIRECTOR', operator: guest ? 'LIKE' : 'EQ', value: directorName })
+    body.filterBy.push({ field: 'DIRECTOR', operator: 'EQ', value: directorName })
   }
   return body
 }
@@ -156,8 +155,8 @@ export function buildDirectorsSearchBody({ page = 1, size = 12, keyword } = {}) 
 }
 
 /** QUERY /films/directors/search */
-export async function searchDirectors(body, { signal } = {}) {
-  return queryFilmsSearch(FILMS_DIRECTORS_SEARCH_URL, body, { signal })
+export async function searchDirectors(body, options = {}) {
+  return queryFilmsSearch(FILMS_DIRECTORS_SEARCH_URL, body, options)
 }
 
 export async function createFilm(payload) {

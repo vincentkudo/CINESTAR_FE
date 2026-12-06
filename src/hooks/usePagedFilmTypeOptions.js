@@ -15,6 +15,7 @@ function mapFilmTypeOption(item) {
 export function usePagedFilmTypeOptions({
   enabled = true,
   includeAll = false,
+  guest = false,
   allLabel = 'Tất cả thể loại',
 } = {}) {
   const paged = usePagedSelectOptions({
@@ -22,7 +23,7 @@ export function usePagedFilmTypeOptions({
     fetchPage: async ({ page, size, keyword, signal }) => {
       const data = await searchFilmTypes(
         buildFilmTypesSearchBody({ page, size, keyword }),
-        { signal },
+        { signal, guest },
       )
       return { items: data?.data || [], hasNext: data?.hasNext }
     },

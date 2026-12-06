@@ -1,4 +1,4 @@
-import { callApi, buildDelete, buildGet, buildPost, buildQuery, buildPut } from './config/client'
+import { callApi, buildDelete, buildGet, buildPost, buildQuery, buildPut, thirdPartyFetchDefaults } from './config/client'
 import { filmPath } from './config/paths'
 
 const FILM_ACTORS_URL = filmPath('actors')
@@ -59,11 +59,11 @@ export async function resolveActorIds(briefs, { signal } = {}) {
 }
 
 /** QUERY /films/actors/search */
-export async function searchActors(body, { signal } = {}) {
+export async function searchActors(body, { signal, guest = false } = {}) {
   const { url, options } = buildQuery(FILM_ACTORS_SEARCH_URL, body)
   const resp = await callApi({
     url,
-    options: { ...options, ...(signal ? { signal } : {}) },
+    options: { ...options, ...(guest ? thirdPartyFetchDefaults : {}), ...(signal ? { signal } : {}) },
   })
   if (resp?.success) return resp.data
   throw {

@@ -28,6 +28,14 @@ import { resolveMediaUrl } from '../../utils/mediaUrl'
 
 const PAGE_SIZE = 12
 const TITLE_SEARCH_DELAY = 350
+const CURRENT_YEAR = new Date().getFullYear()
+const RELEASE_YEAR_OPTIONS = [
+  { value: '', label: 'Tất cả năm' },
+  ...Array.from({ length: CURRENT_YEAR - 1975 + 1 }, (_, offset) => {
+    const year = String(CURRENT_YEAR - offset)
+    return { value: year, label: year }
+  }),
+]
 
 const SHOWTIME_DATE_OPTIONS = [
   { value: '', label: 'Tất cả ngày chiếu' },
@@ -87,7 +95,6 @@ function MovieList() {
   const [actorFilter, setActorFilter] = useState('')
   const [directorFilter, setDirectorFilter] = useState('')
   const [releaseYear, setReleaseYear] = useState('')
-  const releaseYearFilter = /^[1-9]\d{3}$/.test(releaseYear) ? releaseYear : ''
   const {
     options: cinemaOptions,
     loading: cinemaOptionsLoading,
@@ -101,19 +108,19 @@ function MovieList() {
     hasMore: genreOptionsHasMore,
     onSearchChange: onGenreSearchChange,
     onLoadMore: onGenreLoadMore,
-  } = usePagedFilmTypeOptions({ enabled: isCustomer, includeAll: true, allLabel: 'Tất cả thể loại' })
+  } = usePagedFilmTypeOptions({ guest: !isCustomer, includeAll: true, allLabel: 'Tất cả thể loại' })
   const {
     options: actorOptions,
     hasMore: actorOptionsHasMore,
     onSearchChange: onActorSearchChange,
     onLoadMore: onActorLoadMore,
-  } = usePagedActorOptions({ enabled: isCustomer, includeAll: true, allLabel: 'Tất cả diễn viên' })
+  } = usePagedActorOptions({ guest: !isCustomer, includeAll: true, allLabel: 'Tất cả diễn viên' })
   const {
     options: directorOptions,
     hasMore: directorOptionsHasMore,
     onSearchChange: onDirectorSearchChange,
     onLoadMore: onDirectorLoadMore,
-  } = usePagedDirectorOptions({ enabled: isCustomer, includeAll: true, allLabel: 'Tất cả đạo diễn' })
+  } = usePagedDirectorOptions({ guest: !isCustomer, includeAll: true, allLabel: 'Tất cả đạo diễn' })
   const [items, setItems] = useState([])
   const [featuredFilm, setFeaturedFilm] = useState(null)
   const [searchError, setSearchError] = useState('')
@@ -148,41 +155,17 @@ function MovieList() {
 
   const buildSearchBody = useCallback(
     (extra = {}) => {
-      if (isCustomer) {
-        return buildFilmsCustomerSearchBody({
-          size: PAGE_SIZE,
-          title: searchTitle,
-          cinemaId: cinemaFilter || undefined,
-          showtimeDate: showtimeDateFilter || undefined,
-          ageRating: ageRatingFilter || undefined,
-          releaseYear: releaseYearFilter,
-          genre: genreFilter
-            ? genreOptionsRef.current.find((opt) => String(opt.value) === String(genreFilter))
-              ?.label || undefined
-            : undefined,
-          actor: actorFilter
-            ? actorOptionsRef.current.find((opt) => String(opt.value) === String(actorFilter))
-              ?.label || undefined
-            : undefined,
-          director: directorFilter
-            ? directorOptionsRef.current.find((opt) => String(opt.value) === String(directorFilter))
-              ?.label || undefined
-            : undefined,
-          ...extra,
-        })
-      }
-      const status = filters.status
       return buildFilmsCustomerSearchBody({
         size: PAGE_SIZE,
         title: searchTitle,
-        status,
-        guest: true,
-        ageRating: ageRatingFilter,
+        status: isCustomer ? undefined : filters.status,
+        cinemaId: isCustomer ? cinemaFilter : undefined,
         showtimeDate: showtimeDateFilter,
-        genre: genreFilter,
-        actor: actorFilter,
-        director: directorFilter,
-        releaseYear: releaseYearFilter,
+        ageRating: ageRatingFilter,
+        releaseYear,
+        genre: genreOptionsRef.current.find((option) => option.value === genreFilter && option.value)?.label,
+        actor: actorOptionsRef.current.find((option) => option.value === actorFilter && option.value)?.label,
+        director: directorOptionsRef.current.find((option) => option.value === directorFilter && option.value)?.label,
         ...extra,
       })
     },
@@ -195,7 +178,7 @@ function MovieList() {
       genreFilter,
       actorFilter,
       directorFilter,
-      releaseYearFilter,
+      releaseYear,
       filters.status,
     ],
   )
@@ -215,7 +198,7 @@ function MovieList() {
         setItems(films)
         setHasLoaded(true)
         const isDefaultSearch = !searchTitle && !cinemaFilter && !showtimeDateFilter &&
-          !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter && !releaseYearFilter &&
+          !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter && !releaseYear &&
           filters.status === 'NOW_SHOWING'
         if (isDefaultSearch) {
           setFeaturedFilm(films.find((film) => film.status === 'NOW_SHOWING') || films[0] || null)
@@ -230,9 +213,8 @@ function MovieList() {
       }
     }
 
-    const typing = searchTitle || (!isCustomer && (genreFilter || actorFilter || directorFilter))
-    const timer = typing ? setTimeout(fetchResults, TITLE_SEARCH_DELAY) : undefined
-    if (!typing) void fetchResults()
+    const timer = searchTitle ? setTimeout(fetchResults, TITLE_SEARCH_DELAY) : undefined
+    if (!searchTitle) void fetchResults()
 
     return () => {
       clearTimeout(timer)
@@ -248,7 +230,7 @@ function MovieList() {
     genreFilter,
     actorFilter,
     directorFilter,
-    releaseYearFilter,
+    releaseYear,
     isCustomer,
     retryCount,
   ])
@@ -338,8 +320,8 @@ function MovieList() {
                 icon="search"
               />
             </div>
-            {isCustomer ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {isCustomer ? (
                 <SearchableSelect
                   label="Rạp chiếu"
                   name="cinemaFilter"
@@ -356,87 +338,84 @@ function MovieList() {
                   loading={cinemaOptionsLoading}
                   loadingMore={cinemaOptionsLoadingMore}
                 />
+              ) : (
                 <CustomSelect
-                  label="Ngày chiếu"
-                  name="showtimeDateFilter"
-                  value={showtimeDateFilter}
-                  onChange={(e) => setShowtimeDateFilter(e.target.value)}
-                  options={SHOWTIME_DATE_OPTIONS}
-                  placeholder="Chọn ngày chiếu"
-                  icon="calendar_month"
+                  label="Trạng thái"
+                  name="status"
+                  value={filters.status}
+                  onChange={handleFilterChange}
+                  options={MOVIE_LIST_STATUS_OPTIONS}
+                  placeholder="Chọn trạng thái"
                 />
-                <CustomSelect
-                  label="Độ tuổi"
-                  name="ageRatingFilter"
-                  value={ageRatingFilter}
-                  onChange={(e) => setAgeRatingFilter(e.target.value)}
-                  options={AGE_FILTER_OPTIONS}
-                  placeholder="Chọn độ tuổi"
-                  icon="family_restroom"
-                />
-                <SearchableSelect
-                  label="Thể loại"
-                  name="genreFilter"
-                  value={genreFilter}
-                  onChange={(e) => setGenreFilter(e.target.value)}
-                  options={genreOptions}
-                  placeholder="Tất cả thể loại"
-                  searchPlaceholder="Tìm thể loại..."
-                  icon="movie_filter"
-                  serverSearch
-                  onSearchChange={onGenreSearchChange}
-                  onLoadMore={onGenreLoadMore}
-                  hasMore={genreOptionsHasMore}
-                />
-                <SearchableSelect
-                  label="Diễn viên"
-                  name="actorFilter"
-                  value={actorFilter}
-                  onChange={(e) => setActorFilter(e.target.value)}
-                  options={actorOptions}
-                  placeholder="Tất cả diễn viên"
-                  searchPlaceholder="Tìm diễn viên..."
-                  icon="person"
-                  serverSearch
-                  onSearchChange={onActorSearchChange}
-                  onLoadMore={onActorLoadMore}
-                  hasMore={actorOptionsHasMore}
-                />
-                <SearchableSelect
-                  label="Đạo diễn"
-                  name="directorFilter"
-                  value={directorFilter}
-                  onChange={(e) => setDirectorFilter(e.target.value)}
-                  options={directorOptions}
-                  placeholder="Tất cả đạo diễn"
-                  searchPlaceholder="Tìm đạo diễn..."
-                  icon="video_camera_front"
-                  serverSearch
-                  onSearchChange={onDirectorSearchChange}
-                  onLoadMore={onDirectorLoadMore}
-                  hasMore={directorOptionsHasMore}
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <CustomSelect label="Trạng thái" name="status" value={filters.status} onChange={handleFilterChange}
-                  options={MOVIE_LIST_STATUS_OPTIONS} placeholder="Chọn trạng thái" />
-                <Input id="movie-actor" label="Diễn viên" value={actorFilter} onChange={(event) => setActorFilter(event.target.value)}
-                  placeholder="Nhập tên diễn viên" />
-                <Input id="movie-director" label="Đạo diễn" value={directorFilter} onChange={(event) => setDirectorFilter(event.target.value)}
-                  placeholder="Nhập tên đạo diễn" />
-                <Input id="movie-genre" label="Thể loại" value={genreFilter} onChange={(event) => setGenreFilter(event.target.value)}
-                  placeholder="Nhập thể loại phim" />
-                <CustomSelect label="Độ tuổi" value={ageRatingFilter} onChange={(event) => setAgeRatingFilter(event.target.value)}
-                  options={AGE_FILTER_OPTIONS} placeholder="Chọn độ tuổi" />
-                <CustomSelect label="Ngày chiếu" value={showtimeDateFilter} onChange={(event) => setShowtimeDateFilter(event.target.value)}
-                  options={SHOWTIME_DATE_OPTIONS} placeholder="Chọn ngày chiếu" />
-              </div>
-            )}
-            <div className="max-w-56">
-              <Input id="movie-release-year" label="Năm phát hành" value={releaseYear} inputMode="numeric" maxLength={4}
-                onChange={(event) => setReleaseYear(event.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="Ví dụ 2025" />
+              )}
+              <CustomSelect
+                label="Ngày chiếu"
+                name="showtimeDateFilter"
+                value={showtimeDateFilter}
+                onChange={(e) => setShowtimeDateFilter(e.target.value)}
+                options={SHOWTIME_DATE_OPTIONS}
+                placeholder="Chọn ngày chiếu"
+                icon="calendar_month"
+              />
+              <CustomSelect
+                label="Độ tuổi"
+                name="ageRatingFilter"
+                value={ageRatingFilter}
+                onChange={(e) => setAgeRatingFilter(e.target.value)}
+                options={AGE_FILTER_OPTIONS}
+                placeholder="Chọn độ tuổi"
+                icon="family_restroom"
+              />
+              <SearchableSelect
+                label="Thể loại"
+                name="genreFilter"
+                value={genreFilter}
+                onChange={(e) => setGenreFilter(e.target.value)}
+                options={genreOptions}
+                placeholder="Tất cả thể loại"
+                searchPlaceholder="Tìm thể loại..."
+                icon="movie_filter"
+                serverSearch
+                onSearchChange={onGenreSearchChange}
+                onLoadMore={onGenreLoadMore}
+                hasMore={genreOptionsHasMore}
+              />
+              <SearchableSelect
+                label="Diễn viên"
+                name="actorFilter"
+                value={actorFilter}
+                onChange={(e) => setActorFilter(e.target.value)}
+                options={actorOptions}
+                placeholder="Tất cả diễn viên"
+                searchPlaceholder="Tìm diễn viên..."
+                icon="person"
+                serverSearch
+                onSearchChange={onActorSearchChange}
+                onLoadMore={onActorLoadMore}
+                hasMore={actorOptionsHasMore}
+              />
+              <SearchableSelect
+                label="Đạo diễn"
+                name="directorFilter"
+                value={directorFilter}
+                onChange={(e) => setDirectorFilter(e.target.value)}
+                options={directorOptions}
+                placeholder="Tất cả đạo diễn"
+                searchPlaceholder="Tìm đạo diễn..."
+                icon="video_camera_front"
+                serverSearch
+                onSearchChange={onDirectorSearchChange}
+                onLoadMore={onDirectorLoadMore}
+                hasMore={directorOptionsHasMore}
+              />
+              <CustomSelect
+                label="Năm phát hành"
+                name="releaseYear"
+                value={releaseYear}
+                onChange={(event) => setReleaseYear(event.target.value)}
+                options={RELEASE_YEAR_OPTIONS}
+                placeholder="Tất cả năm"
+              />
             </div>
           </div>
         </section>
