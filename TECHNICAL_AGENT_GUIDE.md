@@ -43,3 +43,8 @@
 - `UserProfile.jsx` dùng chung `CinemaPage` để áp dụng header và lựa chọn giao diện sáng/tối của trang Phim. `userProfile.css` thu gọn avatar và các nhóm thông tin, giới hạn chiều rộng trang trên desktop và xếp các trường theo một cột trên mobile nhỏ.
 - Vai trò quản trị xem hồ sơ. Các vai trò được phép chỉnh sửa tiếp tục dùng API theo vai trò, với thông tin ngân hàng dành cho quản lý và điểm thưởng dành cho khách hàng.
 - Build thành công. Chrome ở zoom 100% dùng API giả lập để kiểm tra bố cục từ 320 đến 1440 px, chuyển sáng/tối, lưu hồ sơ khách hàng và mở form ngân hàng của quản lý.
+
+## Bộ lọc trang Phim cho khách (2026-12-06)
+
+- `MovieList.jsx` dùng lại `QUERY /api/films/customer/search` cho danh mục khách, bỏ cookie và xử lý `401` ngay tại danh sách phim. Bộ lọc cho khách gồm diễn viên, đạo diễn, thể loại, độ tuổi, ngày chiếu và năm phát hành. Khách hàng đăng nhập giữ bộ lọc rạp và các danh sách chọn hiện có.
+- `film.js` chuyển năm phát hành thành khoảng ngày từ đầu đến cuối năm. Chrome với API giả lập ở 320 px đã kiểm tra kết quả, payload bộ lọc và trường hợp `401` không dẫn sang trang đăng nhập.

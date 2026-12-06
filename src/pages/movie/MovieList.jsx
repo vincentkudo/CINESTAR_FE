@@ -10,14 +10,11 @@ import {
 } from '../../components'
 import {
   buildFilmsCustomerSearchBody,
-  buildFilmsSearchBody,
-  searchFilms,
   searchFilmsForCustomer,
   isExpiredFilmSearchCursor,
 } from '../../api/film'
 import { AGE_RATING_META, AGE_RATING_OPTIONS } from '../../constants/ageRatingMeta'
 import {
-  MOVIE_LIST_PUBLIC_STATUSES,
   MOVIE_LIST_STATUS_OPTIONS,
 } from '../../constants/movieStatusOptions'
 import { isCustomerRole } from '../../constants/userRoleLabels'
@@ -89,6 +86,8 @@ function MovieList() {
   const [genreFilter, setGenreFilter] = useState('')
   const [actorFilter, setActorFilter] = useState('')
   const [directorFilter, setDirectorFilter] = useState('')
+  const [releaseYear, setReleaseYear] = useState('')
+  const releaseYearFilter = /^[1-9]\d{3}$/.test(releaseYear) ? releaseYear : ''
   const {
     options: cinemaOptions,
     loading: cinemaOptionsLoading,
@@ -156,6 +155,7 @@ function MovieList() {
           cinemaId: cinemaFilter || undefined,
           showtimeDate: showtimeDateFilter || undefined,
           ageRating: ageRatingFilter || undefined,
+          releaseYear: releaseYearFilter,
           genre: genreFilter
             ? genreOptionsRef.current.find((opt) => String(opt.value) === String(genreFilter))
               ?.label || undefined
@@ -172,10 +172,17 @@ function MovieList() {
         })
       }
       const status = filters.status
-      return buildFilmsSearchBody({
+      return buildFilmsCustomerSearchBody({
         size: PAGE_SIZE,
         title: searchTitle,
-        ...(status === 'all' ? { statusIn: MOVIE_LIST_PUBLIC_STATUSES } : { status }),
+        status,
+        guest: true,
+        ageRating: ageRatingFilter,
+        showtimeDate: showtimeDateFilter,
+        genre: genreFilter,
+        actor: actorFilter,
+        director: directorFilter,
+        releaseYear: releaseYearFilter,
         ...extra,
       })
     },
@@ -188,6 +195,7 @@ function MovieList() {
       genreFilter,
       actorFilter,
       directorFilter,
+      releaseYearFilter,
       filters.status,
     ],
   )
@@ -200,15 +208,14 @@ function MovieList() {
     setSearchError('')
 
     async function fetchResults() {
-      const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
       try {
-        const data = await searchFn(buildSearchBody(), { signal: ac.signal })
+        const data = await searchFilmsForCustomer(buildSearchBody(), { signal: ac.signal, guest: !isCustomer })
         if (ac.signal.aborted) return
         const films = data?.data || []
         setItems(films)
         setHasLoaded(true)
         const isDefaultSearch = !searchTitle && !cinemaFilter && !showtimeDateFilter &&
-          !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter &&
+          !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter && !releaseYearFilter &&
           filters.status === 'NOW_SHOWING'
         if (isDefaultSearch) {
           setFeaturedFilm(films.find((film) => film.status === 'NOW_SHOWING') || films[0] || null)
@@ -223,8 +230,9 @@ function MovieList() {
       }
     }
 
-    const timer = searchTitle ? setTimeout(fetchResults, TITLE_SEARCH_DELAY) : undefined
-    if (!searchTitle) void fetchResults()
+    const typing = searchTitle || (!isCustomer && (genreFilter || actorFilter || directorFilter))
+    const timer = typing ? setTimeout(fetchResults, TITLE_SEARCH_DELAY) : undefined
+    if (!typing) void fetchResults()
 
     return () => {
       clearTimeout(timer)
@@ -240,6 +248,7 @@ function MovieList() {
     genreFilter,
     actorFilter,
     directorFilter,
+    releaseYearFilter,
     isCustomer,
     retryCount,
   ])
@@ -252,9 +261,8 @@ function MovieList() {
     if (signal?.aborted) return
     setLoadingMore(true)
     try {
-      const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
       const body = buildSearchBody({ cursor: nextCursor })
-      const data = await searchFn(body, { signal })
+      const data = await searchFilmsForCustomer(body, { signal, guest: !isCustomer })
       if (signal?.aborted) return
       setItems((prev) => [...prev, ...(data?.data || [])])
       setNextCursor(data?.nextCursor ?? null)
@@ -317,7 +325,7 @@ function MovieList() {
         )}
 
         <section className="cinema-panel cinema-movie-filters" aria-label="Tìm phim">
-          <div className={isCustomer ? 'space-y-4' : 'cinema-guest-filters'}>
+          <div className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="movie-title-search" className="cinema-field-label">Tìm theo tên phim</label>
               <Input
@@ -410,15 +418,26 @@ function MovieList() {
                 />
               </div>
             ) : (
-              <CustomSelect
-                label="Trạng thái"
-                name="status"
-                value={filters.status}
-                onChange={handleFilterChange}
-                options={MOVIE_LIST_STATUS_OPTIONS}
-                placeholder="Chọn trạng thái"
-              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <CustomSelect label="Trạng thái" name="status" value={filters.status} onChange={handleFilterChange}
+                  options={MOVIE_LIST_STATUS_OPTIONS} placeholder="Chọn trạng thái" />
+                <Input id="movie-actor" label="Diễn viên" value={actorFilter} onChange={(event) => setActorFilter(event.target.value)}
+                  placeholder="Nhập tên diễn viên" />
+                <Input id="movie-director" label="Đạo diễn" value={directorFilter} onChange={(event) => setDirectorFilter(event.target.value)}
+                  placeholder="Nhập tên đạo diễn" />
+                <Input id="movie-genre" label="Thể loại" value={genreFilter} onChange={(event) => setGenreFilter(event.target.value)}
+                  placeholder="Nhập thể loại phim" />
+                <CustomSelect label="Độ tuổi" value={ageRatingFilter} onChange={(event) => setAgeRatingFilter(event.target.value)}
+                  options={AGE_FILTER_OPTIONS} placeholder="Chọn độ tuổi" />
+                <CustomSelect label="Ngày chiếu" value={showtimeDateFilter} onChange={(event) => setShowtimeDateFilter(event.target.value)}
+                  options={SHOWTIME_DATE_OPTIONS} placeholder="Chọn ngày chiếu" />
+              </div>
             )}
+            <div className="max-w-56">
+              <Input id="movie-release-year" label="Năm phát hành" value={releaseYear} inputMode="numeric" maxLength={4}
+                onChange={(event) => setReleaseYear(event.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="Ví dụ 2025" />
+            </div>
           </div>
         </section>
 

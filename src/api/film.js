@@ -1,4 +1,4 @@
-import { callApi, buildDelete, buildGet, buildPost, buildQuery, buildPut } from './config/client'
+import { callApi, buildDelete, buildGet, buildPost, buildQuery, buildPut, thirdPartyFetchDefaults } from './config/client'
 import { filmPath } from './config/paths'
 
 const FILMS_SEARCH_URL = filmPath('search')
@@ -64,8 +64,15 @@ export function buildFilmsCustomerSearchBody({
   genre,
   actor,
   director,
+  releaseYear,
+  status,
+  guest = false,
 }) {
-  const body = buildFilmsSearchBody({ cursor, size, title, ageRating })
+  const body = buildFilmsSearchBody({ cursor, size, title, ageRating, status })
+  const year = String(releaseYear ?? '').trim()
+  if (/^[1-9]\d{3}$/.test(year)) {
+    body.filterBy.push({ field: 'RELEASE_DATE', operator: 'BETWEEN', value: [`${year}-01-01`, `${year}-12-31`] })
+  }
   const id = cinemaId?.trim()
   if (id) {
     body.cinemaId = id
@@ -80,11 +87,11 @@ export function buildFilmsCustomerSearchBody({
   }
   const actorName = String(actor || '').trim()
   if (actorName) {
-    body.filterBy.push({ field: 'ACTOR', operator: 'EQ', value: actorName })
+    body.filterBy.push({ field: 'ACTOR', operator: guest ? 'LIKE' : 'EQ', value: actorName })
   }
   const directorName = String(director || '').trim()
   if (directorName) {
-    body.filterBy.push({ field: 'DIRECTOR', operator: 'EQ', value: directorName })
+    body.filterBy.push({ field: 'DIRECTOR', operator: guest ? 'LIKE' : 'EQ', value: directorName })
   }
   return body
 }
@@ -112,11 +119,11 @@ export async function searchAllFilms({
   return all
 }
 
-async function queryFilmsSearch(url, body, { signal } = {}) {
+async function queryFilmsSearch(url, body, { signal, guest = false } = {}) {
   const { url: requestUrl, options } = buildQuery(url, body)
   const resp = await callApi({
     url: requestUrl,
-    options: { ...options, ...(signal ? { signal } : {}) },
+    options: { ...options, ...(guest ? thirdPartyFetchDefaults : {}), ...(signal ? { signal } : {}) },
   })
   if (resp?.success) {
     return resp.data
@@ -133,8 +140,8 @@ export async function searchFilms(body, { signal } = {}) {
 }
 
 /** QUERY /films/customer/search — danh sách phim công khai (/movies). */
-export async function searchFilmsForCustomer(body, { signal } = {}) {
-  return queryFilmsSearch(FILMS_CUSTOMER_SEARCH_URL, body, { signal })
+export async function searchFilmsForCustomer(body, options = {}) {
+  return queryFilmsSearch(FILMS_CUSTOMER_SEARCH_URL, body, options)
 }
 
 /** Body QUERY /films/directors/search — PageResponse danh sách tên đạo diễn unique. */
