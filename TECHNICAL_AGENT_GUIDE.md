@@ -61,3 +61,4 @@
 
 - `PromotionModal.jsx` tra tên các rạp đã chọn theo nhóm qua tìm kiếm có phạm vi quyền. Rạp thiếu quyền xem hiển thị nhãn thay cho UUID. Quản lý chỉ xem mã khi thiếu quyền với ít nhất một rạp áp dụng. Việc đổi phân công rạp giữ nguyên các rạp đã gắn với mã.
 - Hộp thoại rộng tối đa 1.024 px trên desktop và giữ tiêu đề cùng các nút thao tác trong tầm nhìn khi cuộn.
+- `PromotionManagement.jsx` xác nhận phạm vi rạp theo nhóm trên mỗi trang để hiện Sửa và Xóa đúng quyền. Quản lý thiếu quyền hoặc chưa xác nhận được phạm vi vẫn mở được chi tiết mã.

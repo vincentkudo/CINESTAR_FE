@@ -15,6 +15,7 @@ import {
   deletePromotion,
   searchPromotions,
 } from '../../api/promotion'
+import { searchAllCinemas } from '../../api/cinema'
 import { formatCurrency } from '../booking/bookingData'
 import {
   canWriteManagementOperations,
@@ -57,11 +58,14 @@ function formatDiscount(row) {
 function PromotionManagement() {
   const toast = useToast()
   const readOnly = isManagementOperationsReadOnly()
-  const canWrite = canWriteManagementOperations(readCurrentUserRole())
+  const role = readCurrentUserRole()
+  const canWrite = canWriteManagementOperations(role)
   const [keyword, setKeyword] = useState('')
   const [debouncedKeyword, setDebouncedKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [rows, setRows] = useState([])
+  const [manageableCinemaIds, setManageableCinemaIds] = useState(null)
+  const [cinemaScopeFailed, setCinemaScopeFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -88,6 +92,8 @@ function PromotionManagement() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
+    setManageableCinemaIds(null)
+    setCinemaScopeFailed(false)
     const ac = new AbortController()
     const body = buildPromotionsSearchBody({
       page,
@@ -99,11 +105,29 @@ function PromotionManagement() {
       try {
         const data = await searchPromotions(body, { signal: ac.signal })
         if (cancelled) return
-        setRows(data?.data || [])
+        const nextRows = data?.data || []
+        setRows(nextRows)
         setTotalPages(data?.totalPages ?? 0)
         setTotalElements(data?.totalElements ?? 0)
         setHasNext(Boolean(data?.hasNext))
         setHasPrevious(Boolean(data?.hasPrevious))
+        setLoading(false)
+        if (role !== 'MANAGER') return
+
+        const cinemaIds = [...new Set(nextRows.flatMap((row) => row.cinemaIds ?? []))]
+        if (!cinemaIds.length) {
+          setManageableCinemaIds(new Set())
+          return
+        }
+        try {
+          const cinemas = await searchAllCinemas({
+            extraFilters: [{ field: 'ID', operator: 'IN', value: cinemaIds }],
+            signal: ac.signal,
+          })
+          if (!cancelled) setManageableCinemaIds(new Set(cinemas.map(({ id }) => String(id))))
+        } catch {
+          if (!cancelled) setCinemaScopeFailed(true)
+        }
       } catch (e) {
         if (cancelled || e?.name === 'AbortError') return
         toast.error(e?.message || 'Không tải được mã giảm giá')
@@ -120,7 +144,13 @@ function PromotionManagement() {
       cancelled = true
       ac.abort()
     }
-  }, [page, debouncedKeyword, statusFilter, refreshTick, toast])
+  }, [page, debouncedKeyword, statusFilter, refreshTick, role, toast])
+
+  const canManagePromotion = (row) => role === 'ADMIN' || (
+    role === 'MANAGER'
+    && row.cinemaIds?.length > 0
+    && row.cinemaIds.every((id) => manageableCinemaIds?.has(String(id)))
+  )
 
   const handleDelete = useCallback(async () => {
     const row = pendingDelete
@@ -278,35 +308,50 @@ function PromotionManagement() {
                         </td>
                         {!readOnly ? (
                           <td className="px-6 py-4 text-center">
-                            <div className="flex justify-center gap-2">
+                            {canManagePromotion(row) ? (
+                              <div className="flex justify-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="p-2 text-amber-500 hover:bg-amber-500/10 rounded-lg"
+                                  title="Chỉnh sửa"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setEditingId(row.id)
+                                  }}
+                                >
+                                  <Icon name="edit" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg"
+                                  title="Xóa"
+                                  disabled={deletingId === row.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setPendingDelete(row)
+                                  }}
+                                >
+                                  <Icon name="delete" />
+                                </Button>
+                              </div>
+                            ) : (
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="p-2 text-amber-500 hover:bg-amber-500/10 rounded-lg"
-                                title="Chỉnh sửa"
+                                title={cinemaScopeFailed ? 'Chưa xác nhận được quyền chỉnh sửa' : undefined}
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  setEditingId(row.id)
+                                  setViewingId(row.id)
                                 }}
                               >
-                                <Icon name="edit" />
+                                Xem chi tiết
                               </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg"
-                                title="Xóa"
-                                disabled={deletingId === row.id}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setPendingDelete(row)
-                                }}
-                              >
-                                <Icon name="delete" />
-                              </Button>
-                            </div>
+                            )}
                           </td>
                         ) : null}
                       </tr>
