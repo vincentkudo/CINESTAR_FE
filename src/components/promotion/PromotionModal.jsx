@@ -4,6 +4,7 @@ import {
   buildPromotionWritePayload,
   createPromotion,
   getPromotionById,
+  removePromotionCinema,
   updatePromotion,
   validatePromotionForm,
 } from '../../api/promotion'
@@ -19,6 +20,7 @@ import {
   PROMOTION_STATUS_OPTIONS,
 } from '../../constants/promotionOptions'
 import Button from '../Button'
+import ConfirmModal from '../ConfirmModal'
 import CustomerRankBadge from '../customer-rank/CustomerRankBadge'
 import CustomSelect from '../CustomSelect'
 import Icon from '../Icon'
@@ -111,6 +113,7 @@ function PromotionModal({
   const [loadedDetailKey, setLoadedDetailKey] = useState('')
   const [form, setForm] = useState({ ...EMPTY_FORM })
   const [submitting, setSubmitting] = useState(false)
+  const [pendingCinemaRemoval, setPendingCinemaRemoval] = useState(null)
   const [extraFilmOptions, setExtraFilmOptions] = useState([])
   const [selectedCinemas, setSelectedCinemas] = useState([])
   const [cinemaLookupFailed, setCinemaLookupFailed] = useState(false)
@@ -122,6 +125,8 @@ function PromotionModal({
   const canManageCinemaScope = !cinemaLookupFailed && (detail?.cinemaIds ?? []).length > 0
     && detail.cinemaIds.every((id) => selectedCinemas.some((cinema) => String(cinema.id) === String(id)))
   const scopeReadOnly = isEdit && isManager && detailReady && !loadingDetail && !canManageCinemaScope
+  const canRemoveCinema = scopeReadOnly && !cinemaLookupFailed
+    && detail?.cinemaIds?.length > 1 && selectedCinemas.length > 0
   const readOnly = isView || scopeReadOnly
   const missingCinemaLabel = cinemaLookupFailed
     ? 'Chưa tải được tên rạp'
@@ -248,6 +253,7 @@ function PromotionModal({
 
   useEffect(() => {
     if (!isOpen) return undefined
+    setPendingCinemaRemoval(null)
     setSelectedCinemas([])
     setCinemaLookupFailed(false)
     if (isCreate) {
@@ -362,11 +368,29 @@ function PromotionModal({
     }
   }
 
+  const handleRemoveCinema = async () => {
+    if (!canRemoveCinema || !pendingCinemaRemoval || submitting) return
+    setSubmitting(true)
+    try {
+      await removePromotionCinema(promotionId, pendingCinemaRemoval.id)
+      setPendingCinemaRemoval(null)
+      toast.success('Đã ngừng áp dụng mã tại rạp đã chọn')
+      onSubmitted?.('edit')
+    } catch (error) {
+      toast.error(error?.message || 'Không thể ngừng áp dụng mã tại rạp này')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (!isOpen) return null
 
-  const title = isCreate ? 'Tạo mã giảm giá' : readOnly ? 'Chi tiết mã giảm giá' : 'Sửa mã giảm giá'
+  const title = isCreate ? 'Tạo mã giảm giá'
+    : canRemoveCinema ? 'Chỉnh phạm vi áp dụng'
+      : readOnly ? 'Chi tiết mã giảm giá' : 'Sửa mã giảm giá'
 
   return createPortal(
+    <>
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-5 bg-black/60 backdrop-blur-sm">
       <div
         className="management-dialog modal-scroll-outer relative w-full max-w-5xl max-h-[94dvh] surface-panel shadow-2xl"
@@ -382,6 +406,7 @@ function PromotionModal({
           <button
             type="button"
             onClick={onCancel}
+            disabled={submitting}
             aria-label="Đóng hộp thoại mã giảm giá"
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-primary/10"
           >
@@ -397,8 +422,29 @@ function PromotionModal({
               <p role="status" className="rounded-lg border border-[var(--cinema-border)] bg-[var(--cinema-raised)] px-4 py-3 text-sm">
                 {cinemaLookupFailed
                   ? 'Chưa xác minh được phạm vi rạp. Mở lại hộp thoại để thử lại.'
-                  : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
+                  : canRemoveCinema
+                    ? 'Bạn có thể ngừng áp dụng mã tại các rạp mình phụ trách. Điều kiện chung do Admin quản lý.'
+                    : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
               </p>
+            )}
+            {canRemoveCinema && (
+              <section aria-label="Rạp bạn quản lý" className="space-y-2">
+                <h3 className="font-semibold">Rạp bạn quản lý</h3>
+                {selectedCinemas.map((cinema) => (
+                  <div key={cinema.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--cinema-border)] px-3 py-2">
+                    <span>{cinema.name || cinema.code || 'Rạp áp dụng'}</span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPendingCinemaRemoval(cinema)}
+                      disabled={submitting}
+                    >
+                      Ngừng áp dụng
+                    </Button>
+                  </div>
+                ))}
+              </section>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
@@ -659,7 +705,17 @@ function PromotionModal({
         )}
         </div>
       </div>
-    </div>,
+    </div>
+    <ConfirmModal
+      isOpen={Boolean(pendingCinemaRemoval)}
+      title="Ngừng áp dụng mã tại rạp"
+      message={`Mã sẽ ngừng áp dụng tại ${pendingCinemaRemoval?.name || pendingCinemaRemoval?.code || 'rạp đã chọn'}. Các rạp khác vẫn giữ ưu đãi.`}
+      onConfirm={handleRemoveCinema}
+      onCancel={() => { if (!submitting) setPendingCinemaRemoval(null) }}
+      disableConfirm={submitting}
+      closeOnOverlayClick={!submitting}
+    />
+    </>,
     document.body,
   )
 }

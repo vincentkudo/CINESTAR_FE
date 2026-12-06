@@ -151,6 +151,11 @@ function PromotionManagement() {
     && row.cinemaIds?.length > 0
     && row.cinemaIds.every((id) => manageableCinemaIds?.has(String(id)))
   )
+  const canEditPromotion = (row) => canManagePromotion(row) || (
+    role === 'MANAGER'
+    && row.cinemaIds?.length > 1
+    && row.cinemaIds.some((id) => manageableCinemaIds?.has(String(id)))
+  )
 
   const handleDelete = useCallback(async () => {
     const row = pendingDelete
@@ -308,7 +313,7 @@ function PromotionManagement() {
                         </td>
                         {!readOnly ? (
                           <td className="px-6 py-4 text-center">
-                            {canManagePromotion(row) ? (
+                            {canEditPromotion(row) ? (
                               <div className="flex justify-center gap-2">
                                 <Button
                                   type="button"
@@ -323,7 +328,7 @@ function PromotionManagement() {
                                 >
                                   <Icon name="edit" />
                                 </Button>
-                                <Button
+                                {canManagePromotion(row) && <Button
                                   type="button"
                                   variant="ghost"
                                   size="sm"
@@ -336,7 +341,7 @@ function PromotionManagement() {
                                   }}
                                 >
                                   <Icon name="delete" />
-                                </Button>
+                                </Button>}
                               </div>
                             ) : (
                               <Button

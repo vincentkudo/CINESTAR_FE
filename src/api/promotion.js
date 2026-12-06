@@ -153,6 +153,18 @@ export async function updatePromotion(id, payload) {
   }
 }
 
+/** DELETE /promotions/{id}/cinemas/{cinemaId} */
+export async function removePromotionCinema(id, cinemaId) {
+  const { url, options } = buildDelete(`${promotionDetailUrl(id)}/cinemas/${encodeURIComponent(cinemaId)}`)
+  const resp = await callApi({ url, options })
+  if (resp?.success) return resp.data
+  throw {
+    status: resp?.code || 400,
+    message: resp?.message || 'Không thể ngừng áp dụng mã tại rạp này',
+    raw: resp,
+  }
+}
+
 /** DELETE /promotions/{id} */
 export async function deletePromotion(id) {
   const { url, options } = buildDelete(promotionDetailUrl(id))
