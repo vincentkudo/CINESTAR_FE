@@ -31,3 +31,9 @@
 - `useCinemaTheme.js` lưu chung lựa chọn sáng/tối của trang Phim và khu Quản lý. Layout quản lý gắn theme lên body trong thời gian route hoạt động để các hộp thoại render bằng portal cũng dùng đúng màu.
 - Build và lint các file đã đổi đạt. Chromium với API giả lập kiểm tra trang Phim ở 320, 390, 768, 1024 và 1440 px, 16 màn quản lý ở 320, 390 và 1440 px, đổi theme, mở hộp xác nhận và điều hướng mobile. Các tổ hợp đã thử không tràn ngang trang.
 - Các kiểm tra giao diện quản lý dùng API giả lập. Chưa kiểm tra thao tác ghi dữ liệu thật trên Production.
+
+## Tìm phim khi đang gõ (2026-12-06)
+
+- `MovieList.jsx` đợi 350 ms sau thay đổi tên phim, hủy yêu cầu trước khi bộ lọc đổi và giữ các poster đã tải trong lúc chờ dữ liệu mới. Trạng thái tải nằm cạnh tiêu đề. Chỉ hiện thông báo không có phim khi API trả danh sách rỗng.
+- `cinemaPage.css` dùng 6 cột và banner thấp hơn khi viewport từ 1440 px. Màn 320 px giữ 2 cột.
+- Build và lint đạt. Chromium với API giả lập kiểm tra nhập nhanh, API chậm, phản hồi cũ, lỗi, kết quả rỗng, xóa từ khóa và tràn ngang ở 320, 768, 1280 và 1440 px. Chưa thử thao tác ghi dữ liệu trên Production.

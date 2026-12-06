@@ -29,6 +29,7 @@ import CinemaPage from '../../components/layout/CinemaPage'
 import { resolveMediaUrl } from '../../utils/mediaUrl'
 
 const PAGE_SIZE = 12
+const TITLE_SEARCH_DELAY = 350
 
 const SHOWTIME_DATE_OPTIONS = [
   { value: '', label: 'Tất cả ngày chiếu' },
@@ -77,7 +78,7 @@ function MovieList() {
   const toast = useToast()
   const isCustomer = isCustomerRole()
   const [titleSearch, setTitleSearch] = useState('')
-  const [debouncedTitle, setDebouncedTitle] = useState('')
+  const searchTitle = titleSearch.trim()
   const [filters, setFilters] = useState({
     status: 'NOW_SHOWING',
   })
@@ -120,6 +121,7 @@ function MovieList() {
   const [nextCursor, setNextCursor] = useState(null)
   const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const abortRef = useRef(null)
   const sentinelRef = useRef(null)
@@ -144,17 +146,12 @@ function MovieList() {
     directorOptionsRef.current = directorOptions
   }, [directorOptions])
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedTitle(titleSearch), 400)
-    return () => clearTimeout(t)
-  }, [titleSearch])
-
   const buildSearchBody = useCallback(
     (extra = {}) => {
       if (isCustomer) {
         return buildFilmsCustomerSearchBody({
           size: PAGE_SIZE,
-          title: debouncedTitle,
+          title: searchTitle,
           cinemaId: cinemaFilter || undefined,
           showtimeDate: showtimeDateFilter || undefined,
           ageRating: ageRatingFilter || undefined,
@@ -176,14 +173,14 @@ function MovieList() {
       const status = filters.status
       return buildFilmsSearchBody({
         size: PAGE_SIZE,
-        title: debouncedTitle,
+        title: searchTitle,
         ...(status === 'all' ? { statusIn: MOVIE_LIST_PUBLIC_STATUSES } : { status }),
         ...extra,
       })
     },
     [
       isCustomer,
-      debouncedTitle,
+      searchTitle,
       cinemaFilter,
       showtimeDateFilter,
       ageRatingFilter,
@@ -195,27 +192,21 @@ function MovieList() {
   )
 
   useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setItems([])
-    setSearchError('')
-    setNextCursor(null)
-    setHasNext(false)
-
-    abortRef.current?.abort()
     const ac = new AbortController()
     abortRef.current = ac
+    setLoading(true)
+    setLoadingMore(false)
+    setSearchError('')
 
-    const body = buildSearchBody()
-
-    ;(async () => {
+    async function fetchResults() {
       const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
       try {
-        const data = await searchFn(body, { signal: ac.signal })
-        if (cancelled) return
+        const data = await searchFn(buildSearchBody(), { signal: ac.signal })
+        if (ac.signal.aborted) return
         const films = data?.data || []
         setItems(films)
-        const isDefaultSearch = !debouncedTitle && !cinemaFilter && !showtimeDateFilter &&
+        setHasLoaded(true)
+        const isDefaultSearch = !searchTitle && !cinemaFilter && !showtimeDateFilter &&
           !ageRatingFilter && !genreFilter && !actorFilter && !directorFilter &&
           filters.status === 'NOW_SHOWING'
         if (isDefaultSearch) {
@@ -224,20 +215,23 @@ function MovieList() {
         setNextCursor(data?.nextCursor ?? null)
         setHasNext(Boolean(data?.hasNext))
       } catch (e) {
-        if (cancelled || e?.name === 'AbortError') return
+        if (ac.signal.aborted || e?.name === 'AbortError') return
         setSearchError(e?.message || 'Không tải được danh sách phim.')
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!ac.signal.aborted) setLoading(false)
       }
-    })()
+    }
+
+    const timer = searchTitle ? setTimeout(fetchResults, TITLE_SEARCH_DELAY) : undefined
+    if (!searchTitle) void fetchResults()
 
     return () => {
-      cancelled = true
+      clearTimeout(timer)
       ac.abort()
     }
   }, [
     buildSearchBody,
-    debouncedTitle,
+    searchTitle,
     filters.status,
     cinemaFilter,
     showtimeDateFilter,
@@ -249,9 +243,12 @@ function MovieList() {
     retryCount,
   ])
 
+  const canLoadMore = hasNext && !loading && !searchError
+
   const loadMore = useCallback(async () => {
-    if (!nextCursor || !hasNext || loadingMore || loading) return
+    if (!nextCursor || !canLoadMore || loadingMore) return
     const signal = abortRef.current?.signal
+    if (signal?.aborted) return
     setLoadingMore(true)
     try {
       const searchFn = isCustomer ? searchFilmsForCustomer : searchFilms
@@ -264,21 +261,21 @@ function MovieList() {
     } catch (e) {
       if (!signal?.aborted) toast.error(e?.message || 'Không tải thêm phim')
     } finally {
-      setLoadingMore(false)
+      if (!signal?.aborted) setLoadingMore(false)
     }
-  }, [nextCursor, hasNext, loadingMore, loading, buildSearchBody, isCustomer, toast])
+  }, [nextCursor, canLoadMore, loadingMore, buildSearchBody, isCustomer, toast])
 
   loadMoreRef.current = loadMore
 
   useEffect(() => {
     const sentinel = sentinelRef.current
-    if (!sentinel || !hasNext || typeof IntersectionObserver === 'undefined') return
+    if (!sentinel || !canLoadMore || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver((entries) => {
       if (entries[0]?.isIntersecting) loadMoreRef.current()
     }, { rootMargin: '240px' })
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [items.length, hasNext])
+  }, [items.length, canLoadMore])
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target
@@ -419,9 +416,13 @@ function MovieList() {
           </div>
         </section>
 
-        <section aria-labelledby="movie-results-title" aria-busy={loading}>
-          <h2 id="movie-results-title" className="cinema-section-title">{listTitle}</h2>
-          {loading && <p className="cinema-empty" role="status">Đang tải phim…</p>}
+        <section aria-labelledby="movie-results-title">
+          <div className="cinema-results-heading">
+            <h2 id="movie-results-title" className="cinema-section-title">{listTitle}</h2>
+            <span className="cinema-results-status" role="status">
+              {loading && (hasLoaded ? 'Đang cập nhật…' : 'Đang tải phim…')}
+            </span>
+          </div>
           {searchError && (
             <div className="cinema-empty" role="alert">
               <p>{searchError}</p>
@@ -431,15 +432,15 @@ function MovieList() {
           {!loading && !searchError && items.length === 0 && (
             <p className="cinema-empty">Không có phim phù hợp.</p>
           )}
-          <div className="cinema-movie-grid">
-            {!loading && items.map((film) => (
+          <div className="cinema-movie-grid" aria-busy={loading}>
+            {items.map((film) => (
               <MovieCard key={film.id} to={`/movies/${film.id}`} {...mapFilmToCardProps(film)} />
             ))}
           </div>
         </section>
 
         {hasNext && (
-          <button ref={sentinelRef} type="button" className="cinema-secondary-action cinema-load-more" onClick={loadMore} disabled={loadingMore}>
+          <button ref={sentinelRef} type="button" className="cinema-secondary-action cinema-load-more" onClick={loadMore} disabled={loadingMore || !canLoadMore}>
             {loadingMore ? 'Đang tải thêm…' : 'Xem thêm phim'}
           </button>
         )}

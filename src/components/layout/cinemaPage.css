@@ -234,6 +234,9 @@
 .cinema-empty { padding: 1.5rem; color: var(--cinema-muted); text-align: center; }
 .cinema-empty .cinema-secondary-action { margin-top: .75rem; }
 
+.cinema-results-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .65rem; }
+.cinema-results-status { color: var(--cinema-muted); font-size: .82rem; }
+
 .cinema-movie-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -618,6 +621,11 @@ button.cinema-seat[data-seat-state="selected"]:not(:disabled):hover {
 
 @media (min-width: 1200px) {
   .cinema-catalog .cinema-movie-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1440px) {
+  .cinema-catalog .cinema-film-hero { min-height: 23.5rem; }
+  .cinema-catalog .cinema-movie-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 @media (max-width: 380px) {
