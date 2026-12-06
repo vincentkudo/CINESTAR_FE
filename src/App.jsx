@@ -21,6 +21,7 @@ import SeatFoodSelection from './pages/booking/SeatFoodSelection'
 import Payment from './pages/booking/Payment'
 import BookingResult from './pages/booking/BookingResult'
 import BookingHistory from './pages/booking/BookingHistory'
+import BookingAccess from './pages/booking/BookingAccess'
 import BookingDetail from './pages/booking/BookingDetail'
 import BookingManagement from './pages/booking/BookingManagement'
 import ProductManagement from './pages/product/ProductManagement'
@@ -79,9 +80,11 @@ function App() {
         />
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/booking" element={<Navigate to="/booking/showtimes" replace />} />
-        <Route path="/booking/showtimes" element={<ShowtimeSelection />} />
-        <Route path="/booking/seats" element={<SeatFoodSelection />} />
-        <Route path="/booking/payment" element={<Payment />} />
+        <Route element={<BookingAccess />}>
+          <Route path="/booking/showtimes" element={<ShowtimeSelection />} />
+          <Route path="/booking/seats" element={<SeatFoodSelection />} />
+          <Route path="/booking/payment" element={<Payment />} />
+        </Route>
         <Route path="/booking/result" element={<BookingResult />} />
         <Route path="/management" element={<ManagementLayout />}>
           <Route index element={<Navigate to={managementPath} replace />} />

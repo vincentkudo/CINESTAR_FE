@@ -1,5 +1,6 @@
 import { AUTH_COOKIE_STORAGE_KEY } from './authCookieStorage'
 import { notifyChatUserChanged } from './chatMessageStorage'
+import { isCustomerRole, readCurrentUserRole } from '../constants/userRoleLabels'
 
 const USER_STORAGE_KEY = 'currentUser'
 const BOOKING_PATH = '/booking/showtimes'
@@ -27,21 +28,27 @@ export function bookingSignInLink(bookingPath) {
   return `/login?from=${encodeURIComponent(bookingPath)}`
 }
 
-export function bookingReturnPath(from) {
+function bookingReturnPath(from) {
   if (!from?.startsWith(`${BOOKING_PATH}?`)) return '/movies'
   const filmId = new URLSearchParams(from.slice(BOOKING_PATH.length + 1)).get('filmId')
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(filmId ?? '')) return '/movies'
   return `${BOOKING_PATH}?filmId=${filmId}`
 }
 
+export function postSignInPath(from, role = readCurrentUserRole()) {
+  const path = bookingReturnPath(from)
+  if (path === '/movies' || !role) return '/movies'
+  return isCustomerRole(role) ? path : '/management'
+}
+
 export function saveGoogleBookingReturn(from) {
   sessionStorage.setItem(GOOGLE_RETURN_KEY, bookingReturnPath(from))
 }
 
-export function takeGoogleBookingReturn() {
+export function takeGoogleBookingReturn(role) {
   const from = sessionStorage.getItem(GOOGLE_RETURN_KEY)
   sessionStorage.removeItem(GOOGLE_RETURN_KEY)
-  return bookingReturnPath(from)
+  return postSignInPath(from, role)
 }
 
 export function isAuthSessionExpiredError(err) {

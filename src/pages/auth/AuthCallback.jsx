@@ -44,10 +44,10 @@ function AuthCallback() {
     let cancelled = false
     ;(async () => {
       try {
-        await getCurrentUser()
+        const user = await getCurrentUser()
         if (cancelled) return
         toast.success('Đăng nhập Google thành công')
-        navigate(takeGoogleBookingReturn(), { replace: true })
+        navigate(takeGoogleBookingReturn(user?.role), { replace: true })
       } catch (e) {
         if (cancelled) return
         toast.error(e?.message || 'Không tải được thông tin người dùng sau đăng nhập Google')

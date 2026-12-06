@@ -55,3 +55,4 @@
 
 - Khách mở chi tiết phim qua API danh mục công khai với bộ lọc ID. Các request xem đánh giá, bình luận và phản hồi của khách bỏ cookie và không kích hoạt chuyển hướng đăng nhập.
 - Nút Đặt vé lưu đường dẫn chọn suất cùng ID phim. Đăng nhập bằng email hoặc Google tiếp tục đúng phim đã chọn. Đích chuyển hướng được giới hạn vào đường dẫn đặt vé nội bộ.
+- Chỉ Khách hàng được tiếp tục đặt vé trực tuyến sau đăng nhập. Tài khoản vận hành đăng nhập từ nút Đặt vé sẽ về khu Quản lý. `BookingAccess.jsx` kiểm tra cả khi mở trực tiếp đường dẫn và cho tài khoản vận hành tiếp tục dùng chế độ bán vé tại quầy với `staffSell=1`.
