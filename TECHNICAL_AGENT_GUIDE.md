@@ -63,3 +63,4 @@
 - Hộp thoại rộng tối đa 1.024 px trên desktop và giữ tiêu đề cùng các nút thao tác trong tầm nhìn khi cuộn.
 - `PromotionManagement.jsx` xác nhận phạm vi rạp theo nhóm trên mỗi trang. Quản lý có đủ phạm vi được sửa và xóa mã. Quản lý có một phần phạm vi được mở Sửa để ngừng áp dụng tại từng rạp mình phụ trách qua endpoint riêng của payment-service.
 - ESLint và build đã qua. Kiểm thử Chrome với API giả lập xác nhận B chỉ gỡ rạp 3 và A có nút lưu toàn bộ mã khi phạm vi còn rạp 1 và 2. Cần triển khai cùng phiên bản payment-service có API mới.
+- Với mã dùng chung, mục Rạp áp dụng đặt nút Gỡ khỏi rạp ngay cạnh từng rạp Quản lý còn phụ trách. Các rạp ngoài phạm vi vẫn hiện trong danh sách để đối chiếu.

@@ -423,28 +423,9 @@ function PromotionModal({
                 {cinemaLookupFailed
                   ? 'Chưa xác minh được phạm vi rạp. Mở lại hộp thoại để thử lại.'
                   : canRemoveCinema
-                    ? 'Bạn có thể ngừng áp dụng mã tại các rạp mình phụ trách. Điều kiện chung do Admin quản lý.'
+                    ? 'Dùng nút Gỡ khỏi rạp trong mục Rạp áp dụng. Điều kiện chung do Admin quản lý.'
                     : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
               </p>
-            )}
-            {canRemoveCinema && (
-              <section aria-label="Rạp bạn quản lý" className="space-y-2">
-                <h3 className="font-semibold">Rạp bạn quản lý</h3>
-                {selectedCinemas.map((cinema) => (
-                  <div key={cinema.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--cinema-border)] px-3 py-2">
-                    <span>{cinema.name || cinema.code || 'Rạp áp dụng'}</span>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setPendingCinemaRemoval(cinema)}
-                      disabled={submitting}
-                    >
-                      Ngừng áp dụng
-                    </Button>
-                  </div>
-                ))}
-              </section>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
@@ -589,23 +570,52 @@ function PromotionModal({
               />
             ) : null}
 
-            <SearchableMultiSelect
-              label="Rạp áp dụng"
-              name="cinemaIds"
-              values={form.cinemaIds}
-              onChange={handleMultiChange}
-              options={cinemaOptions}
-              placeholder="Chọn rạp"
-              searchPlaceholder="Tìm rạp..."
-              icon="location_on"
-              disabled={readOnly}
-              serverSearch={!readOnly}
-              onSearchChange={onCinemaSearchChange}
-              onLoadMore={onCinemaLoadMore}
-              hasMore={cinemaHasMore}
-              loading={cinemaLoading}
-              loadingMore={cinemaLoadingMore}
-            />
+            {canRemoveCinema ? (
+              <section aria-labelledby={`${titleId}-cinemas`} className="space-y-2">
+                <h3 id={`${titleId}-cinemas`} className="text-sm font-medium">Rạp áp dụng</h3>
+                <ul className="divide-y divide-[var(--cinema-border)] rounded-lg border border-[var(--cinema-border)]">
+                  {form.cinemaIds.map((cinemaId) => {
+                    const cinema = selectedCinemas.find(({ id }) => String(id) === cinemaId)
+                    const name = cinema?.name || cinema?.code || (cinema ? 'Rạp áp dụng' : missingCinemaLabel)
+                    return (
+                      <li key={cinemaId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <span>{name}</span>
+                        {cinema && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label={`Gỡ khỏi rạp ${name}`}
+                            onClick={() => setPendingCinemaRemoval(cinema)}
+                            disabled={submitting}
+                          >
+                            Gỡ khỏi rạp
+                          </Button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ) : (
+              <SearchableMultiSelect
+                label="Rạp áp dụng"
+                name="cinemaIds"
+                values={form.cinemaIds}
+                onChange={handleMultiChange}
+                options={cinemaOptions}
+                placeholder="Chọn rạp"
+                searchPlaceholder="Tìm rạp..."
+                icon="location_on"
+                disabled={readOnly}
+                serverSearch={!readOnly}
+                onSearchChange={onCinemaSearchChange}
+                onLoadMore={onCinemaLoadMore}
+                hasMore={cinemaHasMore}
+                loading={cinemaLoading}
+                loadingMore={cinemaLoadingMore}
+              />
+            )}
 
             <SearchableMultiSelect
               label="Phim áp dụng (để trống = tất cả phim)"
