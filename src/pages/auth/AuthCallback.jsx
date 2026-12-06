@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthPageShell, Text, useToast } from '../../components'
 import { getCurrentUser } from '../../api/user'
+import { takeGoogleBookingReturn } from '../../utils/authSession'
 
 const GOOGLE_ERROR_MESSAGES = {
   state_invalid: 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn.',
@@ -46,7 +47,7 @@ function AuthCallback() {
         await getCurrentUser()
         if (cancelled) return
         toast.success('Đăng nhập Google thành công')
-        navigate('/movies', { replace: true })
+        navigate(takeGoogleBookingReturn(), { replace: true })
       } catch (e) {
         if (cancelled) return
         toast.error(e?.message || 'Không tải được thông tin người dùng sau đăng nhập Google')

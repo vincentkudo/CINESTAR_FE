@@ -50,3 +50,8 @@
 - `film.js` chuyển năm phát hành thành khoảng ngày từ đầu đến cuối năm. Chrome với API giả lập ở 320 px đã kiểm tra kết quả, payload bộ lọc và trường hợp `401` không dẫn sang trang đăng nhập.
 - Trang Phim dùng các API tìm diễn viên, đạo diễn và thể loại để cung cấp lựa chọn cho khách. Frontend sinh các năm từ 1975 đến năm hiện tại, tự bổ sung năm mới.
 - `Login.jsx` xác minh phiên đã lưu qua `GET /users/me`, chuyển phiên hợp lệ về trang Phim bằng điều hướng thay thế và xóa trạng thái xác thực local nếu phiên hết hạn.
+
+## Chi tiết phim và đăng nhập khi đặt vé (2026-12-07)
+
+- Khách mở chi tiết phim qua API danh mục công khai với bộ lọc ID. Các request xem đánh giá, bình luận và phản hồi của khách bỏ cookie và không kích hoạt chuyển hướng đăng nhập.
+- Nút Đặt vé lưu đường dẫn chọn suất cùng ID phim. Đăng nhập bằng email hoặc Google tiếp tục đúng phim đã chọn. Đích chuyển hướng được giới hạn vào đường dẫn đặt vé nội bộ.

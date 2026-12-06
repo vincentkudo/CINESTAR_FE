@@ -279,9 +279,6 @@ function MovieList() {
   }
 
   const featuredPoster = resolveMediaUrl(featuredFilm?.poster)
-  const featuredLink = featuredFilm?.status === 'NOW_SHOWING'
-    ? `/booking/showtimes?filmId=${featuredFilm.id}`
-    : `/movies/${featuredFilm?.id}`
   const listTitle = isCustomer
     ? 'Phim tại rạp'
     : STATUS_META[filters.status] || 'Tất cả phim'
@@ -296,8 +293,8 @@ function MovieList() {
               <p className="cinema-hero-label">Phim nổi bật</p>
               <h1 id="featured-film-title">{featuredFilm.title}</h1>
               {featuredFilm.description && <p className="cinema-hero-description">{featuredFilm.description}</p>}
-              <Link className="cinema-action" to={featuredLink}>
-                {featuredFilm.status === 'NOW_SHOWING' ? 'Xem suất chiếu' : 'Xem chi tiết'}
+              <Link className="cinema-action" to={`/movies/${featuredFilm.id}`}>
+                Xem chi tiết
                 <Icon name="arrow_forward" aria-hidden="true" />
               </Link>
             </div>

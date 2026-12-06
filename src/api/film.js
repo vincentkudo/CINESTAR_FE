@@ -172,7 +172,15 @@ export async function createFilm(payload) {
   }
 }
 
-export async function getFilmById(id, { signal } = {}) {
+export async function getFilmById(id, { signal, guest = false } = {}) {
+  if (guest) {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null
+    const page = await searchFilmsForCustomer(
+      { size: 1, filterBy: [{ field: 'ID', operator: 'EQ', value: id }] },
+      { signal, guest: true },
+    )
+    return page?.data?.[0] ?? null
+  }
   const { url, options } = buildGet(filmDetailUrl(id))
   const resp = await callApi({
     url,

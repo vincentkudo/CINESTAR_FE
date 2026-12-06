@@ -5,12 +5,14 @@ import CinemaAuthLayout from '../../components/auth/CinemaAuthLayout'
 import { clearStoredAuth, login, redirectToGoogleLogin } from '../../api/auth'
 import { getCurrentUser, USER_STORAGE_KEY } from '../../api/user'
 import { getAuthCookieForForward } from '../../utils/authCookieStorage'
-import { resetAuthSessionRedirecting } from '../../utils/authSession'
+import { bookingReturnPath, resetAuthSessionRedirecting, saveGoogleBookingReturn } from '../../utils/authSession'
 
 function Login() {
   const toast = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const from = searchParams.get('from')
+  const returnPath = bookingReturnPath(from)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [sessionCheck, setSessionCheck] = useState(() => (
@@ -29,7 +31,7 @@ function Login() {
       .then((user) => {
         if (controller.signal.aborted) return
         if (user) {
-          navigate('/movies', { replace: true })
+          navigate(returnPath, { replace: true })
           return
         }
         clearStoredAuth()
@@ -45,7 +47,7 @@ function Login() {
         }
       })
     return () => controller.abort()
-  }, [navigate, sessionCheck])
+  }, [navigate, returnPath, sessionCheck])
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -83,7 +85,7 @@ function Login() {
     try {
       const data = await login(formData.email, formData.password)
       toast.success(data?.message || 'Đăng nhập thành công!')
-      navigate('/movies', { replace: true })
+      navigate(returnPath, { replace: true })
     } catch (err) {
       setFormError(err.message || 'Đăng nhập thất bại.')
     } finally {
@@ -92,6 +94,7 @@ function Login() {
   }
 
   const handleGoogleAuth = () => {
+    saveGoogleBookingReturn(from)
     redirectToGoogleLogin()
   }
 

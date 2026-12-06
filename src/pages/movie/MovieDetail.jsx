@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Icon, useToast } from '../../components'
+import { Icon } from '../../components'
 import CinemaPage from '../../components/layout/CinemaPage'
 import FilmReviewSection from '../../components/review/FilmReviewSection'
 import { getFilmById } from '../../api/film'
@@ -14,6 +14,7 @@ import {
   resolveMediaUrl,
 } from '../../utils/mediaUrl'
 import { formatReviewCount, formatReviewRating } from '../../utils/reviewDisplay'
+import { bookingSignInLink } from '../../utils/authSession'
 
 const STATUS_LABELS = Object.fromEntries(MOVIE_STATUS_OPTIONS.map((option) => [option.value, option.label]))
 
@@ -34,10 +35,13 @@ function formatFilmTypesLabel(film) {
 }
 
 function MovieDetail() {
-  const toast = useToast()
   const { id } = useParams()
+  const role = readCurrentUserRole()
+  const guest = !role
+  const bookingPath = `/booking/showtimes?filmId=${encodeURIComponent(id)}`
   const [movie, setMovie] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     if (!id) {
@@ -50,13 +54,14 @@ function MovieDetail() {
       try {
         setLoading(true)
         setMovie(null)
-        const data = await getFilmById(id, { signal: ac.signal })
+        setLoadError('')
+        const data = await getFilmById(id, { signal: ac.signal, guest })
         if (!cancelled) {
           setMovie(data || null)
         }
       } catch (err) {
         if (cancelled || err?.name === 'AbortError') return
-        toast.error(err?.message || 'Không tải được thông tin phim')
+        setLoadError(err?.message || 'Không tải được thông tin phim. Vui lòng thử lại sau.')
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -67,7 +72,7 @@ function MovieDetail() {
       cancelled = true
       ac.abort()
     }
-  }, [id, toast])
+  }, [id, guest])
 
   const actorList = useMemo(() => {
     if (Array.isArray(movie?.actors) && movie.actors.length > 0) {
@@ -82,7 +87,6 @@ function MovieDetail() {
   const trailerUrl = movie?.trailer || ''
   const trailerEmbedUrl = isYoutubeTrailerUrl(trailerUrl) ? getYoutubeEmbedUrl(trailerUrl) : ''
   const trailerVideoUrl = isDirectVideoUrl(trailerUrl) ? resolveMediaUrl(trailerUrl) : ''
-  const role = readCurrentUserRole()
   const showBookButton = !role || isCustomerRole(role)
   const showRatingSummary = Number(movie?.reviewCount) > 0 || Number(movie?.averageRating) > 0
 
@@ -93,12 +97,12 @@ function MovieDetail() {
   const reloadFilm = useCallback(async () => {
     if (!id) return
     try {
-      const data = await getFilmById(id)
+      const data = await getFilmById(id, { guest })
       setMovie(data || null)
     } catch {
       // Giữ dữ liệu cũ nếu refresh rating thất bại
     }
-  }, [id])
+  }, [id, guest])
 
   const facts = [
     ['Đạo diễn', movie?.director],
@@ -117,7 +121,7 @@ function MovieDetail() {
           <Icon name="arrow_back" aria-hidden="true" /> Danh sách phim
         </Link>
         {loading && <p className="cinema-panel cinema-empty" role="status">Đang tải thông tin phim…</p>}
-        {!loading && !movie && <p className="cinema-panel cinema-empty" role="alert">Không tìm thấy thông tin phim.</p>}
+        {!loading && !movie && <p className="cinema-panel cinema-empty" role="alert">{loadError || 'Không tìm thấy thông tin phim.'}</p>}
 
         {!loading && movie && (
           <>
@@ -141,8 +145,8 @@ function MovieDetail() {
                 <p className="cinema-detail-description">{movie.description || 'Nội dung phim đang được cập nhật.'}</p>
                 <div className="cinema-detail-actions">
                   {showBookButton && (
-                    <Link className="cinema-action" to={`/booking/showtimes?filmId=${id}`}>
-                      Xem suất chiếu <Icon name="arrow_forward" aria-hidden="true" />
+                    <Link className="cinema-action" to={guest ? bookingSignInLink(bookingPath) : bookingPath}>
+                      Đặt vé <Icon name="arrow_forward" aria-hidden="true" />
                     </Link>
                   )}
                   {(trailerVideoUrl || trailerEmbedUrl) && (

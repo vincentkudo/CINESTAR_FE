@@ -39,6 +39,7 @@ function CommentItem({
       const data = await searchCommentReplies(
         comment.id,
         buildCommentSearchBody({ cursor, size: 10 }),
+        { guest: !currentUserId },
       )
       const items = data?.data || []
       setReplies((prev) => (append ? [...prev, ...items] : items))
@@ -242,6 +243,7 @@ function ReviewComments({ reviewId, refreshKey = 0 }) {
       const data = await searchReviewComments(
         reviewId,
         buildCommentSearchBody({ cursor: nextCursor, size: 10 }),
+        { guest: !currentUserId },
       )
       const items = data?.data || []
       setComments((prev) => (append ? [...prev, ...items] : items))

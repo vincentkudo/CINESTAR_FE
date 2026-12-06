@@ -65,6 +65,7 @@ function FilmReviewSection({ filmId, filmTitle, averageRating = 0, reviewCount =
         const data = await searchFilmReviews(
           filmId,
           buildReviewSearchBody({ cursor: nextCursor, size: 10, keyword: debouncedKeyword }),
+          { guest: !currentUserId },
         )
         const items = data?.data || []
         setReviews((prev) => (append ? [...prev, ...items] : items))
@@ -82,7 +83,7 @@ function FilmReviewSection({ filmId, filmTitle, averageRating = 0, reviewCount =
         setLoadingMore(false)
       }
     },
-    [filmId, debouncedKeyword, toast],
+    [filmId, debouncedKeyword, currentUserId, toast],
   )
 
   const refreshAll = useCallback(() => {

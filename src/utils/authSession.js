@@ -2,6 +2,8 @@ import { AUTH_COOKIE_STORAGE_KEY } from './authCookieStorage'
 import { notifyChatUserChanged } from './chatMessageStorage'
 
 const USER_STORAGE_KEY = 'currentUser'
+const BOOKING_PATH = '/booking/showtimes'
+const GOOGLE_RETURN_KEY = 'cinemastar:google-booking-return'
 
 const AUTH_PUBLIC_PATHS = new Set([
   '/login',
@@ -19,6 +21,27 @@ export function isAuthSessionRedirecting() {
 
 export function resetAuthSessionRedirecting() {
   authSessionRedirecting = false
+}
+
+export function bookingSignInLink(bookingPath) {
+  return `/login?from=${encodeURIComponent(bookingPath)}`
+}
+
+export function bookingReturnPath(from) {
+  if (!from?.startsWith(`${BOOKING_PATH}?`)) return '/movies'
+  const filmId = new URLSearchParams(from.slice(BOOKING_PATH.length + 1)).get('filmId')
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(filmId ?? '')) return '/movies'
+  return `${BOOKING_PATH}?filmId=${filmId}`
+}
+
+export function saveGoogleBookingReturn(from) {
+  sessionStorage.setItem(GOOGLE_RETURN_KEY, bookingReturnPath(from))
+}
+
+export function takeGoogleBookingReturn() {
+  const from = sessionStorage.getItem(GOOGLE_RETURN_KEY)
+  sessionStorage.removeItem(GOOGLE_RETURN_KEY)
+  return bookingReturnPath(from)
 }
 
 export function isAuthSessionExpiredError(err) {

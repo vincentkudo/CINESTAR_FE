@@ -1,4 +1,4 @@
-import { callApi, buildDelete, buildPost, buildQuery, buildPut } from './config/client'
+import { callApi, buildDelete, buildPost, buildQuery, buildPut, thirdPartyFetchDefaults } from './config/client'
 import { commentPath, filmPath, reviewPath } from './config/paths'
 
 const filmReviewsSearchUrl = (filmId) => filmPath(`${filmId}/reviews/search`)
@@ -27,11 +27,11 @@ export function buildCommentSearchBody({ cursor, size = 10, keyword } = {}) {
 }
 
 /** QUERY /films/{filmId}/reviews/search */
-export async function searchFilmReviews(filmId, body, { signal } = {}) {
+export async function searchFilmReviews(filmId, body, { signal, guest = false } = {}) {
   const { url, options } = buildQuery(filmReviewsSearchUrl(filmId), body)
   const resp = await callApi({
     url,
-    options: { ...options, ...(signal ? { signal } : {}) },
+    options: { ...options, ...(guest ? thirdPartyFetchDefaults : {}), ...(signal ? { signal } : {}) },
   })
   if (resp?.success) return resp.data
   throw {
@@ -79,11 +79,11 @@ export async function deleteReview(reviewId) {
 }
 
 /** QUERY /reviews/{reviewId}/comments/search */
-export async function searchReviewComments(reviewId, body, { signal } = {}) {
+export async function searchReviewComments(reviewId, body, { signal, guest = false } = {}) {
   const { url, options } = buildQuery(reviewCommentsSearchUrl(reviewId), body)
   const resp = await callApi({
     url,
-    options: { ...options, ...(signal ? { signal } : {}) },
+    options: { ...options, ...(guest ? thirdPartyFetchDefaults : {}), ...(signal ? { signal } : {}) },
   })
   if (resp?.success) return resp.data
   throw {
@@ -118,11 +118,11 @@ export async function replyToComment(commentId, payload) {
 }
 
 /** QUERY /comments/{commentId}/replies/search */
-export async function searchCommentReplies(commentId, body, { signal } = {}) {
+export async function searchCommentReplies(commentId, body, { signal, guest = false } = {}) {
   const { url, options } = buildQuery(commentRepliesSearchUrl(commentId), body)
   const resp = await callApi({
     url,
-    options: { ...options, ...(signal ? { signal } : {}) },
+    options: { ...options, ...(guest ? thirdPartyFetchDefaults : {}), ...(signal ? { signal } : {}) },
   })
   if (resp?.success) return resp.data
   throw {
