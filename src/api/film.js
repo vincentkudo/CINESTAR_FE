@@ -8,6 +8,8 @@ const FILMS_CREATE_URL = filmPath('')
 const filmDetailUrl = (id) => filmPath(id)
 const MAX_FILM_CURSOR_PAGES = 50
 
+export const isExpiredFilmSearchCursor = (error) => error?.code === 'FILM_SEARCH_CURSOR_EXPIRED'
+
 export function buildFilmsSearchBody({
   cursor,
   size = 12,

@@ -9,7 +9,7 @@ import {
   CustomSelect,
   useToast,
 } from '../../components'
-import { buildFilmsSearchBody, deleteFilm, searchFilms } from '../../api/film'
+import { buildFilmsSearchBody, deleteFilm, isExpiredFilmSearchCursor, searchFilms } from '../../api/film'
 import { MOVIE_STATUS_OPTIONS } from '../../constants/movieStatusOptions'
 
 const PAGE_SIZE = 12
@@ -106,6 +106,7 @@ function MovieManagement() {
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || !hasNext || loadingMore || loading) return
+    const signal = abortRef.current?.signal
     setLoadingMore(true)
     try {
       const body = buildFilmsSearchBody({
@@ -114,12 +115,22 @@ function MovieManagement() {
         title: debouncedTitle,
         status: statusFilter,
       })
-      const data = await searchFilms(body)
-      setRows((prev) => [...prev, ...(data?.data || [])])
+      let data
+      let append = true
+      try {
+        data = await searchFilms(body, { signal })
+      } catch (error) {
+        if (!isExpiredFilmSearchCursor(error)) throw error
+        delete body.cursor
+        data = await searchFilms(body, { signal })
+        append = false
+      }
+      if (signal?.aborted) return
+      setRows((prev) => (append ? [...prev, ...(data?.data || [])] : data?.data || []))
       setNextCursor(data?.nextCursor ?? null)
       setHasNext(Boolean(data?.hasNext))
     } catch (e) {
-      toast.error(e?.message || 'Không tải thêm phim')
+      if (!signal?.aborted) toast.error(e?.message || 'Không tải thêm phim')
     } finally {
       setLoadingMore(false)
     }

@@ -4,6 +4,7 @@ import {
   buildFilmsSearchBody,
   searchFilms,
   searchFilmsForCustomer,
+  isExpiredFilmSearchCursor,
 } from '../api/film'
 
 const PAGE_SIZE = 12
@@ -79,9 +80,18 @@ export function useCursorFilmOptions({
               statusIn: statusInRef.current,
             })
         const searchFn = customerSearchRef.current ? searchFilmsForCustomer : searchFilms
-        const data = await searchFn(body, { signal: ac.signal })
+        let data
+        let appendResults = append
+        try {
+          data = await searchFn(body, { signal: ac.signal })
+        } catch (error) {
+          if (!next || !isExpiredFilmSearchCursor(error)) throw error
+          delete body.cursor
+          data = await searchFn(body, { signal: ac.signal })
+          appendResults = false
+        }
         const mapped = mapFilmOptions(data?.data)
-        setOptions((prev) => (append ? [...prev, ...mapped] : mapped))
+        setOptions((prev) => (appendResults ? [...prev, ...mapped] : mapped))
         setCursor(data?.nextCursor ?? null)
         setHasMore(Boolean(data?.hasNext))
       } catch (e) {

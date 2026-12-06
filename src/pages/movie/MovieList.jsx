@@ -13,6 +13,7 @@ import {
   buildFilmsSearchBody,
   searchFilms,
   searchFilmsForCustomer,
+  isExpiredFilmSearchCursor,
 } from '../../api/film'
 import { AGE_RATING_META, AGE_RATING_OPTIONS } from '../../constants/ageRatingMeta'
 import {
@@ -259,7 +260,12 @@ function MovieList() {
       setNextCursor(data?.nextCursor ?? null)
       setHasNext(Boolean(data?.hasNext))
     } catch (e) {
-      if (!signal?.aborted) toast.error(e?.message || 'Không tải thêm phim')
+      if (signal?.aborted) return
+      if (isExpiredFilmSearchCursor(e)) {
+        setRetryCount((count) => count + 1)
+        return
+      }
+      toast.error(e?.message || 'Không tải thêm phim')
     } finally {
       if (!signal?.aborted) setLoadingMore(false)
     }
