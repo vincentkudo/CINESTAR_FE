@@ -1,19 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
-  AppHeader,
-  AppFooter,
   Avatar,
-  Button,
   ConfirmModal,
   CustomerRankBadge,
   Icon,
-  Text,
   Input,
   CustomSelect,
   SearchableSelect,
   useToast,
 } from '../../components'
+import CinemaPage from '../../components/layout/CinemaPage'
 import { getBanks } from '../../api/bank'
 import {
   getCurrentUser,
@@ -23,11 +20,29 @@ import {
 } from '../../api/user'
 import { formatGenderLabel, Gender } from '../../constants/genderMeta'
 import { formatRoleLabel } from '../../constants/userRoleLabels'
-import { PAGE_SHELL } from '../../constants/pageLayout'
 import {
   formatLifetimePaidAmount,
   formatLoyaltyEarnRule,
 } from '../../utils/customerRankDisplay'
+import './userProfile.css'
+
+function ProfileSection({ title, icon, children }) {
+  return (
+    <section className="cinema-panel profile-section">
+      <h2><Icon name={icon} aria-hidden="true" />{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function ProfileField({ label, value, wide = false }) {
+  return (
+    <div className={wide ? 'profile-field profile-field-wide' : 'profile-field'}>
+      <dt className="profile-field-label">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  )
+}
 
 function readStoredUser() {
   try {
@@ -234,7 +249,7 @@ function UserProfile() {
       accountName,
       hasBank: Boolean(bankCode && accountNumber),
     }
-  }, [user, role])
+  }, [user])
 
   const syncFormFromUser = () => {
     if (!user) return
@@ -377,12 +392,11 @@ function UserProfile() {
 
   if (loading && !user) {
     return (
-      <div className={PAGE_SHELL}>
-        <AppHeader showLoginButton={false} />
-        <main className="max-w-7xl mx-auto px-4 py-16 text-center text-slate-500 dark:text-slate-400">
-          Đang tải hồ sơ...
+      <CinemaPage showLoginButton={false}>
+        <main id="cinema-content" className="cinema-content profile-page" tabIndex={-1}>
+          <p className="cinema-muted" role="status">Đang tải hồ sơ…</p>
         </main>
-      </div>
+      </CinemaPage>
     )
   }
 
@@ -391,325 +405,143 @@ function UserProfile() {
   }
 
   return (
-    <div className={PAGE_SHELL}>
-      <AppHeader showLoginButton={false} />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {loading ? (
-          <div className="mb-6 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
-            Đang đồng bộ hồ sơ từ máy chủ...
-          </div>
-        ) : null}
-        <header className="flex flex-col gap-6 sm:flex-row sm:justify-between sm:items-end mb-8">
-          <div>
-            <nav className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-4">
-              <a className="hover:text-primary" href="/">
-                Trang chủ
-              </a>
-              <Icon name="chevron_right" className="text-xs" />
-              <span className="text-primary font-medium">Chi tiết hồ sơ</span>
-            </nav>
-            <Text variant="h1" className="text-4xl font-bold tracking-tight mb-2">
-              Hồ sơ người dùng
-            </Text>
-          </div>
-          {canEditProfile ? (
-            <div className="flex flex-wrap items-center gap-3 justify-end shrink-0">
+    <CinemaPage showLoginButton={false}>
+      <main id="cinema-content" className="cinema-content profile-page" tabIndex={-1}>
+        <nav aria-label="Đường dẫn" className="profile-breadcrumb">
+          <Link to="/">Trang chủ</Link>
+          <Icon name="chevron_right" aria-hidden="true" />
+          <span aria-current="page">Hồ sơ</span>
+        </nav>
+        <header className="profile-heading">
+          <h1 className="cinema-page-title">Hồ sơ của tôi</h1>
+          {canEditProfile && (
+            <div className="profile-actions">
               {editing ? (
                 <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    className="rounded-xl shrink-0"
-                    disabled={saving}
-                    onClick={requestCancelEdit}
-                  >
+                  <button type="button" className="cinema-secondary-action" disabled={saving} onClick={requestCancelEdit}>
                     Hủy
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    className="flex items-center justify-center gap-2 rounded-xl shadow-lg shrink-0"
-                    disabled={saving}
-                    onClick={requestSaveProfile}
-                  >
-                    {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-                  </Button>
+                  </button>
+                  <button type="button" className="cinema-action" disabled={saving} onClick={requestSaveProfile}>
+                    {saving ? 'Đang lưu…' : 'Lưu thay đổi'}
+                  </button>
                 </>
               ) : (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  className="flex items-center justify-center gap-2 rounded-xl shadow-lg shrink-0"
-                  onClick={startEditing}
-                >
-                  <Icon name="edit" className="text-lg" />
+                <button type="button" className="cinema-action" onClick={startEditing}>
+                  <Icon name="edit" aria-hidden="true" />
                   Chỉnh sửa hồ sơ
-                </Button>
+                </button>
               )}
             </div>
-          ) : null}
+          )}
         </header>
+        {loading && <p className="profile-loading cinema-muted" role="status">Đang đồng bộ hồ sơ…</p>}
 
-        <div className="grid grid-cols-12 gap-8">
-          <div className="col-span-12 lg:col-span-4 space-y-8">
-            <section className="rounded-3xl p-8 flex flex-col items-center text-center relative overflow-hidden glass-panel">
-              <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-primary/20 to-transparent pointer-events-none" />
-              <div className="relative mx-auto mt-8 mb-6 w-fit">
-                <Avatar
-                  name={display.name}
-                  src={display.avatarUrl}
-                  asLink={false}
-                  className="h-32 w-32 border-4 border-background-light dark:border-background-dark text-4xl ring-4 ring-primary/20"
-                />
+        <div className="profile-layout">
+          <div className="profile-stack">
+            <section className="cinema-panel profile-identity" aria-label="Tóm tắt hồ sơ">
+              <Avatar
+                name={display.name}
+                src={display.avatarUrl}
+                asLink={false}
+                className="size-14 shrink-0 text-xl"
+              />
+              <div className="profile-identity-copy">
+                <h2>{editing ? formData.name.trim() || display.name : display.name}</h2>
+                <p>{display.roleLabel}</p>
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {editing
-                  ? formData.name.trim() || display.name
-                  : display.name}
-              </h2>
-              <p className="text-primary font-medium tracking-wide mt-1">{display.roleLabel}</p>
             </section>
-
-            {isCustomerRole ? (
-              <section className="rounded-3xl p-8 glass-panel text-center">
-                <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Icon name="loyalty" className="text-2xl" />
-                </div>
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">Điểm thưởng</p>
-                <p className="mt-2 text-3xl font-black text-slate-900 dark:text-white">
-                  {Number(user?.loyaltyPoints || 0).toLocaleString('vi-VN')}
+            {isCustomerRole && (
+              <ProfileSection title="Điểm thưởng" icon="loyalty">
+                <p className="profile-points">
+                  <strong>{Number(user?.loyaltyPoints || 0).toLocaleString('vi-VN')}</strong> điểm
                 </p>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">điểm</p>
-                {user?.customerRank ? (
-                  <div className="mt-4 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-4 text-left">
-                    <p className="text-xs font-bold uppercase tracking-wider text-primary">Hạng thành viên</p>
-                    <div className="mt-3 flex justify-center">
-                      <CustomerRankBadge
-                        rank={user.customerRank}
-                        size="lg"
-                        showCode
-                        layout="vertical"
-                      />
-                    </div>
-                    {user.customerRank.level != null ? (
-                      <p className="mt-3 text-center text-sm text-slate-500 dark:text-slate-400">
-                        Cấp {user.customerRank.level}
-                      </p>
-                    ) : null}
+                {user?.customerRank && (
+                  <div className="profile-membership">
+                    <p className="profile-field-label">Hạng thành viên</p>
+                    <CustomerRankBadge rank={user.customerRank} showCode />
+                    {user.customerRank.level != null && (
+                      <p className="cinema-muted">Cấp {user.customerRank.level}</p>
+                    )}
                   </div>
-                ) : null}
-                {user?.lifetimePaidAmount != null ? (
-                  <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-                    Tổng chi tiêu:{' '}
-                    <span className="font-semibold">
-                      {formatLifetimePaidAmount(user.lifetimePaidAmount)}
-                    </span>
+                )}
+                {user?.lifetimePaidAmount != null && (
+                  <p className="profile-loyalty-note">
+                    Tổng chi tiêu <strong>{formatLifetimePaidAmount(user.lifetimePaidAmount)}</strong>
                   </p>
-                ) : null}
-                <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  1 điểm = 1đ giảm giá khi đặt vé ·{' '}
-                  {formatLoyaltyEarnRule(user?.customerRank)}
+                )}
+                <p className="profile-loyalty-note">
+                  1 điểm = 1đ giảm giá khi đặt vé · {formatLoyaltyEarnRule(user?.customerRank)}
                 </p>
-              </section>
-            ) : (
-              <section className="rounded-3xl p-8 glass-panel text-center text-sm text-slate-600 dark:text-slate-400">
-                Tài khoản CinemaStar — quản lý thông tin và quyền truy cập hệ thống.
-              </section>
+              </ProfileSection>
             )}
           </div>
 
-          <div className="col-span-12 lg:col-span-8 space-y-8">
-            <section className="rounded-3xl p-8 sm:p-10 glass-panel">
-              <div className="flex items-center gap-4 mb-10">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Icon name="person" className="text-primary text-xl" />
-                </div>
-                <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
-                  Thông tin cá nhân
-                </h3>
-              </div>
+          <div className="profile-stack">
+            <ProfileSection title="Thông tin cá nhân" icon="person">
               {editing ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6 gap-x-12">
-                  <Input
-                    label="Họ và tên"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleFormChange}
-                    icon="person"
-                  />
-                  <Input
-                    label="Ngày sinh"
-                    name="dob"
-                    type="date"
-                    value={formData.dob}
-                    onChange={handleFormChange}
-                  />
+                <div className="profile-field-grid">
+                  <Input label="Họ và tên" name="name" value={formData.name} onChange={handleFormChange} />
+                  <Input label="Ngày sinh" name="dob" type="date" value={formData.dob} onChange={handleFormChange} />
                   <CustomSelect
                     label="Giới tính"
                     name="gender"
                     value={formData.gender}
                     onChange={handleFormChange}
-                    icon="wc"
                     placeholder="Chọn giới tính"
                     options={GENDER_FORM_OPTIONS}
                   />
-                  <Input
-                    label="Số điện thoại"
-                    name="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={handleFormChange}
-                    icon="call"
-                  />
+                  <Input label="Số điện thoại" name="phone" type="tel" value={formData.phone} onChange={handleFormChange} />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-y-8 gap-x-12">
-                  {[
-                    ['Họ và tên', display.name],
-                    ['Ngày sinh', display.birth],
-                    ['Giới tính', display.gender],
-                    ['Số điện thoại', display.phone],
-                  ].map(([label, value]) => (
-                    <div key={label} className="group">
-                      <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block mb-2">
-                        {label}
-                      </span>
-                      <p className="text-lg font-medium text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-600/50 pb-2 transition-colors group-hover:border-primary/40">
-                        {value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <dl className="profile-field-grid">
+                  <ProfileField label="Họ và tên" value={display.name} />
+                  <ProfileField label="Ngày sinh" value={display.birth} />
+                  <ProfileField label="Giới tính" value={display.gender} />
+                  <ProfileField label="Số điện thoại" value={display.phone} />
+                </dl>
               )}
-            </section>
+            </ProfileSection>
 
-            <section className="rounded-3xl p-8 sm:p-10 glass-panel">
-              <div className="flex items-center gap-4 mb-10">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Icon name="settings_account_box" className="text-primary text-xl" />
-                </div>
-                <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
-                  Chi tiết tài khoản
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-y-8 gap-x-12">
-                <div className="group md:col-span-2">
-                  {editing ? (
-                    <Input
-                      label="Email"
-                      name="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={handleFormChange}
-                      icon="mail"
-                    />
-                  ) : (
-                    <>
-                      <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block mb-2">
-                        Email
-                      </span>
-                      <p className="text-lg font-medium text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-600/50 pb-2 group-hover:border-primary/40 transition-colors">
-                        {display.email}
-                      </p>
-                    </>
-                  )}
-                </div>
-                <div className="group">
-                  <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block mb-2">
-                    Ngày tạo
-                  </span>
-                  <p className="text-lg font-medium text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-600/50 pb-2 group-hover:border-primary/40 transition-colors">
-                    {display.created}
-                  </p>
-                </div>
-                <div className="group">
-                  <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block mb-2">
-                    Ngày cập nhật
-                  </span>
-                  <p className="text-lg font-medium text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-600/50 pb-2 group-hover:border-primary/40 transition-colors">
-                    {display.updated}
-                  </p>
-                </div>
-              </div>
-            </section>
+            <ProfileSection title="Chi tiết tài khoản" icon="settings_account_box">
+              {editing ? (
+                <Input label="Email" name="email" type="email" value={formData.email} onChange={handleFormChange} />
+              ) : null}
+              <dl className="profile-field-grid">
+                {!editing && <ProfileField label="Email" value={display.email} wide />}
+                <ProfileField label="Ngày tạo" value={display.created} />
+                <ProfileField label="Ngày cập nhật" value={display.updated} />
+              </dl>
+            </ProfileSection>
 
-            {showBankSection ? (
-            <section className="rounded-3xl p-8 sm:p-10 glass-panel">
-              <div className="flex items-center gap-4 mb-10">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Icon name="account_balance" className="text-primary text-xl" />
-                </div>
-                <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
-                  Thông tin ngân hàng
-                </h3>
-              </div>
-              <div className="rounded-3xl p-8 border border-primary/15 bg-primary/5 dark:bg-primary/10 backdrop-blur-sm">
+            {showBankSection && (
+              <ProfileSection title="Thông tin ngân hàng" icon="account_balance">
                 {editing ? (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <SearchableSelect
-                      label="Ngân hàng"
-                      name="bankCode"
-                      value={formData.bankCode}
-                      onChange={handleFormChange}
-                      icon="account_balance"
-                      placeholder="Ngân hàng"
-                      searchPlaceholder="Tìm ngân hàng"
-                      options={bankOptions}
-                    />
-                    <Input
-                      label="Số tài khoản"
-                      name="accountNumber"
-                      value={formData.accountNumber}
-                      onChange={handleFormChange}
-                      icon="vignette"
-                    />
-                    <Input
-                      label="Chủ tài khoản"
-                      name="accountName"
-                      value={formData.accountName}
-                      onChange={handleFormChange}
-                      icon="badge"
-                    />
+                  <div className="profile-field-grid">
+                    <div className="profile-field-wide">
+                      <SearchableSelect
+                        label="Ngân hàng"
+                        name="bankCode"
+                        value={formData.bankCode}
+                        onChange={handleFormChange}
+                        placeholder="Ngân hàng"
+                        searchPlaceholder="Tìm ngân hàng"
+                        options={bankOptions}
+                      />
+                    </div>
+                    <Input label="Số tài khoản" name="accountNumber" value={formData.accountNumber} onChange={handleFormChange} />
+                    <Input label="Chủ tài khoản" name="accountName" value={formData.accountName} onChange={handleFormChange} />
                   </div>
                 ) : display.hasBank ? (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="space-y-1">
-                      <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block">
-                        Ngân hàng
-                      </span>
-                      <p className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                        {bankDisplayLabel}
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block">
-                        Số tài khoản
-                      </span>
-                      <p className="text-lg font-mono tracking-wider font-semibold text-slate-800 dark:text-slate-100">
-                        {display.accountNumber}
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-xs font-bold uppercase tracking-widest text-primary/70 block">
-                        Chủ tài khoản
-                      </span>
-                      <p className="text-lg font-bold text-slate-800 dark:text-slate-100 uppercase">
-                        {display.accountName || '—'}
-                      </p>
-                    </div>
-                  </div>
+                  <dl className="profile-field-grid">
+                    <ProfileField label="Ngân hàng" value={bankDisplayLabel} wide />
+                    <ProfileField label="Số tài khoản" value={display.accountNumber} />
+                    <ProfileField label="Chủ tài khoản" value={display.accountName || '—'} />
+                  </dl>
                 ) : (
-                  <p className="text-sm text-slate-500 dark:text-slate-400 italic">
-                    Chưa có thông tin ngân hàng từ hệ thống.
-                  </p>
+                  <p className="cinema-muted text-sm">Chưa có thông tin ngân hàng.</p>
                 )}
-              </div>
-            </section>
-            ) : null}
+              </ProfileSection>
+            )}
           </div>
         </div>
       </main>
@@ -730,9 +562,7 @@ function UserProfile() {
         onCancel={() => setShowCancelConfirm(false)}
         confirmVariant="primary"
       />
-
-      <AppFooter />
-    </div>
+    </CinemaPage>
   )
 }
 

@@ -37,3 +37,9 @@
 - `MovieList.jsx` đợi 350 ms sau thay đổi tên phim, hủy yêu cầu trước khi bộ lọc đổi và giữ các poster đã tải trong lúc chờ dữ liệu mới. Trạng thái tải nằm cạnh tiêu đề. Chỉ hiện thông báo không có phim khi API trả danh sách rỗng.
 - `cinemaPage.css` dùng 6 cột và banner thấp hơn khi viewport từ 1440 px. Màn 320 px giữ 2 cột.
 - Build và lint đạt. Chromium với API giả lập kiểm tra nhập nhanh, API chậm, phản hồi cũ, lỗi, kết quả rỗng, xóa từ khóa và tràn ngang ở 320, 768, 1280 và 1440 px. Chưa thử thao tác ghi dữ liệu trên Production.
+
+## Giao diện hồ sơ (2026-12-06)
+
+- `UserProfile.jsx` dùng chung `CinemaPage` để áp dụng header và lựa chọn giao diện sáng/tối của trang Phim. `userProfile.css` thu gọn avatar và các nhóm thông tin, giới hạn chiều rộng trang trên desktop và xếp các trường theo một cột trên mobile nhỏ.
+- Vai trò quản trị xem hồ sơ. Các vai trò được phép chỉnh sửa tiếp tục dùng API theo vai trò, với thông tin ngân hàng dành cho quản lý và điểm thưởng dành cho khách hàng.
+- Build thành công. Chrome ở zoom 100% dùng API giả lập để kiểm tra bố cục từ 320 đến 1440 px, chuyển sáng/tối, lưu hồ sơ khách hàng và mở form ngân hàng của quản lý.
