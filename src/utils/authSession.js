@@ -1,6 +1,6 @@
 import { AUTH_COOKIE_STORAGE_KEY } from './authCookieStorage'
 import { notifyChatUserChanged } from './chatMessageStorage'
-import { isCustomerRole, readCurrentUserRole } from '../constants/userRoleLabels'
+import { isCustomerRole, managementHomePath, readCurrentUserRole } from '../constants/userRoleLabels'
 
 const USER_STORAGE_KEY = 'currentUser'
 const BOOKING_PATH = '/booking/showtimes'
@@ -38,7 +38,7 @@ function bookingReturnPath(from) {
 export function postSignInPath(from, role = readCurrentUserRole()) {
   const path = bookingReturnPath(from)
   if (path === '/movies' || !role) return '/movies'
-  return isCustomerRole(role) ? path : '/management'
+  return isCustomerRole(role) ? path : managementHomePath(role)
 }
 
 export function saveGoogleBookingReturn(from) {

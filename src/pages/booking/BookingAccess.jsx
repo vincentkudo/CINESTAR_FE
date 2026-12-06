@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom'
-import { isCustomerRole, readCurrentUserRole } from '../../constants/userRoleLabels'
+import { isCustomerRole, managementHomePath, readCurrentUserRole } from '../../constants/userRoleLabels'
 import { bookingSignInLink } from '../../utils/authSession'
 import { isOperatorRole, isStaffSellMode } from './bookingData'
 
@@ -15,5 +15,5 @@ export default function BookingAccess() {
   if (counterSale ? isOperatorRole(role) : isCustomerRole(role)) {
     return <Outlet />
   }
-  return <Navigate to={isOperatorRole(role) ? '/management' : '/movies'} replace />
+  return <Navigate to={isOperatorRole(role) ? managementHomePath(role) : '/movies'} replace />
 }

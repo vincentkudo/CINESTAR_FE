@@ -35,19 +35,10 @@ import RevenueStatistics from './pages/statistics/RevenueStatistics'
 import FilmTypeManagement from './pages/film-type/FilmTypeManagement'
 import CustomerRankManagement from './pages/customer-rank/CustomerRankManagement'
 import ActorManagement from './pages/actor/ActorManagement'
+import { managementHomePath } from './constants/userRoleLabels'
 
-function resolveManagementRedirectPath() {
-  try {
-    const raw = localStorage.getItem('currentUser')
-    if (!raw) return '/'
-    const user = JSON.parse(raw)
-    const role = String(user?.role || '').trim().toUpperCase()
-    if (role === 'ADMIN') return '/management/movies'
-    if (role === 'MANAGER' || role === 'STAFF') return '/management/halls'
-    return '/'
-  } catch {
-    return '/'
-  }
+function ManagementHome() {
+  return <Navigate to={managementHomePath()} replace />
 }
 
 function resolveRootRedirectPath() {
@@ -55,7 +46,6 @@ function resolveRootRedirectPath() {
 }
 
 function App() {
-  const managementPath = resolveManagementRedirectPath()
   const rootPath = resolveRootRedirectPath()
 
   return (
@@ -87,7 +77,7 @@ function App() {
         </Route>
         <Route path="/booking/result" element={<BookingResult />} />
         <Route path="/management" element={<ManagementLayout />}>
-          <Route index element={<Navigate to={managementPath} replace />} />
+          <Route index element={<ManagementHome />} />
           <Route path="movies" element={<MovieManagement />} />
           <Route path="movies/create" element={<MovieCreate />} />
           <Route path="movies/:id/edit" element={<MovieEdit />} />

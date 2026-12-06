@@ -31,6 +31,13 @@ export function isCustomerRole(role) {
   return key === 'CUSTOMER' || key === 'USER'
 }
 
+export function managementHomePath(role = readCurrentUserRole()) {
+  const key = String(role || '').trim().toUpperCase()
+  if (key === 'ADMIN') return '/management/movies'
+  if (key === 'MANAGER' || key === 'STAFF') return '/management/halls'
+  return '/'
+}
+
 export function formatRoleLabel(role) {
   if (role == null || role === '') return '—'
   let key = String(role).trim().toUpperCase()
