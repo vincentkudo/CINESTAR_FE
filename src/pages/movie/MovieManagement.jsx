@@ -206,7 +206,7 @@ function MovieManagement() {
         </section>
 
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Danh sách phim">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="surface-inset border-b border-slate-200 dark:border-primary/20">
@@ -235,11 +235,15 @@ function MovieManagement() {
                       >
                         <td className="px-6 py-4">
                           <div
-                            className="w-12 h-16 rounded-lg bg-slate-200 dark:bg-primary/20 bg-cover bg-center shadow-sm"
+                            className="h-12 w-8 rounded bg-slate-200 bg-cover bg-center dark:bg-primary/20"
                             style={{ backgroundImage: `url('${rowPoster(film)}')` }}
                           />
                         </td>
-                        <td className="px-6 py-4 font-semibold">{film.title || '—'}</td>
+                        <td className="px-6 py-4 font-semibold">
+                          <Link to={`/movies/${film.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
+                            {film.title || '—'}
+                          </Link>
+                        </td>
                         <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
                           {film.director || '—'}
                         </td>
@@ -261,23 +265,24 @@ function MovieManagement() {
                         </td>
                         <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
                           <div className="flex justify-center gap-2">
-                            <Link to={`/management/movies/${film.id}/edit`}>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="p-2 text-amber-500 hover:bg-amber-500/10 rounded-lg transition-all"
-                              >
-                                <Icon name="edit" />
-                              </Button>
+                            <Link
+                              to={`/management/movies/${film.id}/edit`}
+                              className="management-icon-button"
+                              aria-label={`Sửa phim ${film.title || ''}`}
+                              title="Sửa phim"
+                            >
+                              <Icon name="edit" aria-hidden="true" />
                             </Link>
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-all"
+                              className="management-icon-button management-delete-button"
+                              aria-label={`Xóa phim ${film.title || ''}`}
+                              title="Xóa phim"
                               onClick={() => setPendingDeleteFilm(film)}
                               disabled={deletingId === film.id}
                             >
-                              <Icon name="delete" />
+                              <Icon name="delete" aria-hidden="true" />
                             </Button>
                           </div>
                         </td>

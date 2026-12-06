@@ -12,11 +12,11 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#7311d4",
+          DEFAULT: 'rgb(var(--app-primary-rgb, 115 17 212) / <alpha-value>)',
         },
         background: {
           light: '#dfe6ef',
-          dark: '#191022',
+          dark: 'rgb(var(--app-dark-surface-rgb, 25 16 34) / <alpha-value>)',
         },
       },
       fontFamily: {

@@ -1,26 +1,33 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { Outlet } from 'react-router-dom'
-import { AdminSidebar, AppFooter } from '..'
-import { PAGE_SHELL_STACK, PAGE_SIDEBAR_ROW } from '../../constants/pageLayout'
+import AdminSidebar from '../admin/AdminSidebar'
+import useCinemaTheme from '../../hooks/useCinemaTheme'
+import './cinemaPage.css'
+import './management.css'
 
 function ManagementLayout() {
-  useEffect(() => {
-    document.documentElement.classList.add('management-scrollbar-hidden')
-    document.body.classList.add('management-scrollbar-hidden')
+  const theme = useCinemaTheme()
+
+  useLayoutEffect(() => {
+    const body = document.body
+    const previousTheme = body.getAttribute('data-cinema-theme')
+    body.classList.add('management-theme')
+    body.setAttribute('data-cinema-theme', theme.value)
 
     return () => {
-      document.documentElement.classList.remove('management-scrollbar-hidden')
-      document.body.classList.remove('management-scrollbar-hidden')
+      body.classList.remove('management-theme')
+      if (previousTheme === null) body.removeAttribute('data-cinema-theme')
+      else body.setAttribute('data-cinema-theme', previousTheme)
     }
-  }, [])
+  }, [theme.value])
 
   return (
-    <div className={PAGE_SHELL_STACK}>
-      <div className={PAGE_SIDEBAR_ROW}>
-        <AdminSidebar />
+    <div className="management-shell">
+      <a className="cinema-skip" href="#management-content">Đến nội dung quản lý</a>
+      <AdminSidebar theme={theme} />
+      <div id="management-content" className="management-content" tabIndex={-1}>
         <Outlet />
       </div>
-      <AppFooter />
     </div>
   )
 }

@@ -185,14 +185,3 @@
     }
   }
 }
-
-html.management-scrollbar-hidden,
-body.management-scrollbar-hidden {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-html.management-scrollbar-hidden::-webkit-scrollbar,
-body.management-scrollbar-hidden::-webkit-scrollbar {
-  display: none;
-}

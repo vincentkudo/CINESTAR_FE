@@ -1,4 +1,4 @@
-.cinema-page {
+:is(.cinema-page, .management-theme) {
   --cinema-bg: #fbf7ee;
   --cinema-panel: #fff;
   --cinema-raised: #f5efe4;
@@ -23,7 +23,7 @@
   font-family: Manrope, system-ui, sans-serif;
 }
 
-.cinema-page[data-cinema-theme="dark"] {
+:is(.cinema-page, .management-theme)[data-cinema-theme="dark"] {
   --cinema-bg: #10131b;
   --cinema-panel: #1c2230;
   --cinema-raised: #151a24;
@@ -46,7 +46,7 @@
   outline-offset: 3px;
 }
 
-.cinema-page .material-symbols-outlined {
+:is(.cinema-page, .management-theme) .material-symbols-outlined {
   display: inline-block;
   width: 1em;
   overflow: hidden;
@@ -596,6 +596,28 @@ button.cinema-seat[data-seat-state="selected"]:not(:disabled):hover {
   .cinema-detail-description, .cinema-detail-actions { grid-column: 1 / -1; }
   .cinema-detail-columns { grid-template-columns: minmax(0, 1fr); }
   .cinema-ticket-list, .cinema-ticket-filters { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 681px) {
+  .cinema-catalog { padding-block-start: 1.6rem; }
+  .cinema-page:has(> .cinema-catalog) .cinema-header-inner { min-height: 3.5rem; }
+  .cinema-page:has(> .cinema-catalog) .cinema-wordmark h2 { font-size: 1.3rem; }
+  .cinema-catalog .cinema-film-hero { min-height: clamp(17rem, 38vw, 26.5rem); }
+  .cinema-catalog .cinema-hero-copy { padding: clamp(1.5rem, 3vw, 2.8rem); }
+  .cinema-catalog .cinema-hero-copy h1 { font-size: clamp(1.85rem, 4.5vw, 3.2rem); }
+  .cinema-catalog .cinema-hero-description { margin-top: .6rem; line-height: 1.55; }
+  .cinema-catalog .cinema-hero-copy .cinema-action { margin-top: .95rem; }
+  .cinema-catalog .cinema-movie-filters { margin-block: 1.15rem 1.45rem; padding: 1rem; }
+  .cinema-catalog .cinema-movie-filters :is(input, button).surface-input { padding-block: .65rem; }
+  .cinema-catalog .cinema-movie-grid { gap: 1.15rem; }
+}
+
+@media (681px <= width < 900px) {
+  .cinema-catalog .cinema-movie-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1200px) {
+  .cinema-catalog .cinema-movie-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 @media (max-width: 380px) {

@@ -23,3 +23,11 @@
 - `useBookingUpdates.js` đọc Payment và Booking độc lập, giữ phản hồi đã xác minh gần nhất nếu một trong hai service tạm gián đoạn, rồi cập nhật đơn đang xử lý mỗi 5 giây. Vé của tôi kiểm tra thêm đơn gần nhất được lưu trong phiên của đúng tài khoản. Hai endpoint danh sách phía Booking vẫn có phạm vi riêng, nên dấu hiệu đơn vừa thanh toán trên thiết bị khác có thể chỉ xuất hiện sau khi Booking đồng bộ.
 - `VITE_CINEMA_API_BASE_URL` là biến công khai lúc build cho FE, dùng chung cho API, media và chatbot. Vite dùng backend đã cấu hình làm proxy khi chạy dev. Docker nhận biến qua build arg. `.env.local` được Git và Docker bỏ qua, còn `.env.example` chứa ví dụ.
 - Chromium với API giả lập đã kiểm tra Payment báo PAID trong lúc Booking lỗi, chuyển thành vé xác nhận khi Booking hồi phục, ẩn nút trả tiền/hủy trong lúc chờ cấp vé và hiển thị trạng thái hoàn tiền. Đã thử chiều rộng 320, 390, 768 px và chạy lại luồng đặt vé, OTP, MoMo giả lập. Build với host khác xác nhận không còn URL backend cũ gắn cứng vào mã nguồn FE.
+
+## Mật độ trang Phim và giao diện quản lý (2026-12-06)
+
+- `cinemaPage.css` thu gọn banner, bộ lọc và header của trang Phim trên desktop. Lưới dùng 2–5 cột theo chiều rộng. Poster khoảng 228 px ở viewport 1440 px, tương đương khoảng 80% chiều rộng cũ.
+- `ManagementLayout.jsx`, `AdminSidebar.jsx` và `management.css` dùng một bố cục cho toàn bộ route quản lý. Sidebar gom mục theo nghiệp vụ, giữ quyền hiển thị theo vai trò và thu thành menu trên màn hẹp. Bảng rộng cuộn bên trong vùng bảng.
+- `useCinemaTheme.js` lưu chung lựa chọn sáng/tối của trang Phim và khu Quản lý. Layout quản lý gắn theme lên body trong thời gian route hoạt động để các hộp thoại render bằng portal cũng dùng đúng màu.
+- Build và lint các file đã đổi đạt. Chromium với API giả lập kiểm tra trang Phim ở 320, 390, 768, 1024 và 1440 px, 16 màn quản lý ở 320, 390 và 1440 px, đổi theme, mở hộp xác nhận và điều hướng mobile. Các tổ hợp đã thử không tràn ngang trang.
+- Các kiểm tra giao diện quản lý dùng API giả lập. Chưa kiểm tra thao tác ghi dữ liệu thật trên Production.
