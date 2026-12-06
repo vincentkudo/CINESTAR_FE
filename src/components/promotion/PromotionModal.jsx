@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   buildPromotionWritePayload,
@@ -8,11 +8,12 @@ import {
   validatePromotionForm,
 } from '../../api/promotion'
 import { getFilmById } from '../../api/film'
-import { getCinemaById } from '../../api/cinema'
+import { searchAllCinemas } from '../../api/cinema'
 import { listCustomerRanks } from '../../api/customerRank'
 import { useCursorFilmOptions } from '../../hooks/useCursorFilmOptions'
 import { usePagedCinemaOptions } from '../../hooks/usePagedCinemaOptions'
 import { formatCurrency } from '../../pages/booking/bookingData'
+import { readCurrentUserRole } from '../../constants/userRoleLabels'
 import {
   PROMOTION_DISCOUNT_TYPE_OPTIONS,
   PROMOTION_STATUS_OPTIONS,
@@ -98,10 +99,12 @@ function PromotionModal({
   onSubmitted,
 }) {
   const toast = useToast()
+  const titleId = useId()
   const isCreate = mode === 'create'
   const isEdit = mode === 'edit'
   const isView = mode === 'view'
-  const readOnly = isView
+  const role = readCurrentUserRole()
+  const isManager = role === 'MANAGER'
 
   const [detail, setDetail] = useState(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
@@ -109,21 +112,48 @@ function PromotionModal({
   const [form, setForm] = useState({ ...EMPTY_FORM })
   const [submitting, setSubmitting] = useState(false)
   const [extraFilmOptions, setExtraFilmOptions] = useState([])
+  const [selectedCinemas, setSelectedCinemas] = useState([])
+  const [cinemaLookupFailed, setCinemaLookupFailed] = useState(false)
   const [rankOptions, setRankOptions] = useState([])
   const [rankLoading, setRankLoading] = useState(false)
   const expectedDetailKey = !isCreate && isOpen && promotionId ? String(promotionId) : ''
   const detailReady = isCreate || (expectedDetailKey && loadedDetailKey === expectedDetailKey)
   const shouldShowLoading = isOpen && !isCreate && (!detailReady || loadingDetail)
+  const canManageCinemaScope = !cinemaLookupFailed && (detail?.cinemaIds ?? []).length > 0
+    && detail.cinemaIds.every((id) => selectedCinemas.some((cinema) => String(cinema.id) === String(id)))
+  const scopeReadOnly = isEdit && isManager && detailReady && !loadingDetail && !canManageCinemaScope
+  const readOnly = isView || scopeReadOnly
+  const missingCinemaLabel = cinemaLookupFailed
+    ? 'Chưa tải được tên rạp'
+    : role === 'ADMIN' ? 'Không tìm thấy rạp' : 'Rạp ngoài phạm vi quản lý'
 
   const {
     options: cinemaMultiOptions,
     loading: cinemaLoading,
     loadingMore: cinemaLoadingMore,
     hasMore: cinemaHasMore,
+    mergeOption: mergeCinemaOption,
     onSearchChange: onCinemaSearchChange,
     onLoadMore: onCinemaLoadMore,
-    mergeOption: mergeCinemaOption,
   } = usePagedCinemaOptions({ enabled: isOpen })
+
+  const cinemaOptions = useMemo(() => {
+    const byId = new Map(cinemaMultiOptions.map((option) => [String(option.value), option]))
+    for (const cinema of selectedCinemas) {
+      const id = String(cinema.id)
+      const label = cinema.name || cinema.code
+      if (label) byId.set(id, { value: id, label, tagLabel: label })
+    }
+    for (const value of form.cinemaIds) {
+      const id = String(value)
+      const option = byId.get(id)
+      if (!option?.label || option.label === id) {
+        const label = loadingDetail ? 'Đang tải tên rạp…' : missingCinemaLabel
+        byId.set(id, { value: id, label, tagLabel: label })
+      }
+    }
+    return [...byId.values()]
+  }, [cinemaMultiOptions, selectedCinemas, form.cinemaIds, loadingDetail, missingCinemaLabel])
 
   const {
     options: filmOptions,
@@ -132,7 +162,6 @@ function PromotionModal({
     hasMore: filmHasMore,
     onSearchChange: onFilmSearchChange,
     onLoadMore: onFilmLoadMore,
-    mergeOption: mergeFilmOption,
   } = useCursorFilmOptions({
     enabled: isOpen,
     statusIn: ['NOW_SHOWING', 'COMING_SOON'],
@@ -218,50 +247,9 @@ function PromotionModal({
   }, [isOpen, form.filmIds, filmOptions])
 
   useEffect(() => {
-    if (!isOpen || !form.cinemaIds?.length) return
-    form.cinemaIds.forEach((id) => {
-      const option = cinemaMultiOptions.find((opt) => String(opt.value) === String(id))
-      if (!option) return
-      mergeCinemaOption(id, option.label, option.tagLabel || option.label)
-    })
-  }, [isOpen, form.cinemaIds, cinemaMultiOptions, mergeCinemaOption])
-
-  useEffect(() => {
-    if (!isOpen || !form.cinemaIds?.length) return undefined
-
-    const selectedIds = form.cinemaIds.map(String).filter(Boolean)
-    const missingIds = selectedIds.filter(
-      (id) => !cinemaMultiOptions.some((opt) => String(opt.value) === id),
-    )
-    if (!missingIds.length) return undefined
-
-    let cancelled = false
-    ;(async () => {
-      const cinemas = await Promise.all(
-        missingIds.map(async (id) => {
-          try {
-            const cinema = await getCinemaById(id)
-            const label = cinema?.name || cinema?.code || id
-            return { id, label }
-          } catch {
-            return { id, label: id }
-          }
-        }),
-      )
-
-      if (cancelled) return
-      for (const cinema of cinemas) {
-        mergeCinemaOption(cinema.id, cinema.label, cinema.label)
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [isOpen, form.cinemaIds, cinemaMultiOptions, mergeCinemaOption])
-
-  useEffect(() => {
     if (!isOpen) return undefined
+    setSelectedCinemas([])
+    setCinemaLookupFailed(false)
     if (isCreate) {
       setDetail(null)
       setSubmitting(false)
@@ -286,23 +274,15 @@ function PromotionModal({
         const cinemaIds = Array.isArray(data?.cinemaIds)
           ? data.cinemaIds.map(String).filter(Boolean)
           : []
-        if (cinemaIds.length) {
-          const cinemas = await Promise.all(
-            cinemaIds.map(async (id) => {
-              try {
-                const cinema = await getCinemaById(id, { signal: controller.signal })
-                const label = cinema?.name || cinema?.code || id
-                return { id, label }
-              } catch {
-                return { id, label: id }
-              }
-            }),
-          )
-          if (!cancelled) {
-            for (const cinema of cinemas) {
-              mergeCinemaOption(cinema.id, cinema.label, cinema.label)
-            }
-          }
+        if (!cinemaIds.length) return
+        try {
+          const cinemas = await searchAllCinemas({
+            extraFilters: [{ field: 'ID', operator: 'IN', value: cinemaIds }],
+            signal: controller.signal,
+          })
+          if (!cancelled) setSelectedCinemas(cinemas)
+        } catch {
+          if (!cancelled) setCinemaLookupFailed(true)
         }
       } catch (e) {
         if (cancelled || e?.name === 'AbortError') return
@@ -317,7 +297,7 @@ function PromotionModal({
       cancelled = true
       controller.abort()
     }
-  }, [isOpen, isCreate, promotionId, toast, onCancel, mergeCinemaOption])
+  }, [isOpen, isCreate, promotionId, toast, onCancel])
 
   useEffect(() => {
     if (!isOpen || !isCreate) return
@@ -344,6 +324,14 @@ function PromotionModal({
   const handleMultiChange = (e) => {
     if (readOnly) return
     const { name, value } = e.target
+    if (name === 'cinemaIds' && Array.isArray(value)) {
+      const previous = new Set(form.cinemaIds)
+      for (const id of value) {
+        if (previous.has(id)) continue
+        const option = cinemaMultiOptions.find((item) => String(item.value) === String(id))
+        if (option) mergeCinemaOption(id, option.label, option.tagLabel)
+      }
+    }
     setForm((prev) => ({ ...prev, [name]: Array.isArray(value) ? value : [] }))
   }
 
@@ -376,33 +364,42 @@ function PromotionModal({
 
   if (!isOpen) return null
 
-  const title = isCreate ? 'Tạo mã giảm giá' : isEdit ? 'Sửa mã giảm giá' : 'Chi tiết mã giảm giá'
+  const title = isCreate ? 'Tạo mã giảm giá' : readOnly ? 'Chi tiết mã giảm giá' : 'Sửa mã giảm giá'
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-5 bg-black/60 backdrop-blur-sm">
       <div
-        className="modal-scroll-outer relative w-full max-w-3xl max-h-[92vh] surface-panel shadow-2xl dark:bg-[#1a1228]"
+        className="management-dialog modal-scroll-outer relative w-full max-w-5xl max-h-[94dvh] surface-panel shadow-2xl"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
       >
-        <div className="themed-scrollbar modal-scrollbar modal-scroll-inner max-h-[92vh]">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-primary/20 dark:bg-[#120a1a]">
-          <Text variant="h2" className="text-xl font-bold dark:text-white">
+        <div className="themed-scrollbar modal-scrollbar modal-scroll-inner max-h-[94dvh]">
+        <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--cinema-border)] bg-[var(--cinema-panel)] px-4 py-3 sm:px-6">
+          <Text id={titleId} variant="h2" className="text-xl font-bold sm:text-2xl">
             {title}
           </Text>
           <button
             type="button"
             onClick={onCancel}
+            aria-label="Đóng hộp thoại mã giảm giá"
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-primary/10"
           >
             <Icon name="close" />
           </button>
         </div>
 
-        {loadingDetail ? (
+        {shouldShowLoading ? (
           <div className="p-8 text-center text-slate-500">Đang tải...</div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6 p-6">
+          <form onSubmit={handleSubmit} className="space-y-6 p-4 sm:p-6">
+            {scopeReadOnly && (
+              <p role="status" className="rounded-lg border border-[var(--cinema-border)] bg-[var(--cinema-raised)] px-4 py-3 text-sm">
+                {cinemaLookupFailed
+                  ? 'Chưa xác minh được phạm vi rạp. Mở lại hộp thoại để thử lại.'
+                  : 'Bạn chỉ có quyền xem mã này vì mã áp dụng ngoài phạm vi rạp bạn quản lý.'}
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="Mã khuyến mãi"
@@ -551,7 +548,7 @@ function PromotionModal({
               name="cinemaIds"
               values={form.cinemaIds}
               onChange={handleMultiChange}
-              options={cinemaMultiOptions}
+              options={cinemaOptions}
               placeholder="Chọn rạp"
               searchPlaceholder="Tìm rạp..."
               icon="location_on"
@@ -582,7 +579,7 @@ function PromotionModal({
               loadingMore={filmLoadingMore}
             />
 
-            {isView && detail ? (
+            {readOnly && detail ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-primary/20 dark:bg-white/5">
                 <p className="text-slate-600 dark:text-slate-300">
                   Đang hiệu lực:{' '}
@@ -618,8 +615,8 @@ function PromotionModal({
                   {(detail.cinemaIds || [])
                     .map(
                       (id) =>
-                        cinemaMultiOptions.find((opt) => String(opt.value) === String(id))?.label ||
-                        id,
+                        cinemaOptions.find((opt) => String(opt.value) === String(id))?.label ||
+                        missingCinemaLabel,
                     )
                     .join(', ') || '—'}
                 </p>
@@ -648,7 +645,7 @@ function PromotionModal({
               </div>
             ) : null}
 
-            <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end dark:border-primary/20">
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-3 border-t border-[var(--cinema-border)] bg-[var(--cinema-panel)] px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
               <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
                 {readOnly ? 'Đóng' : 'Hủy'}
               </Button>

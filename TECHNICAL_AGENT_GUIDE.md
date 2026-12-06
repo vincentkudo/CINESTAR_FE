@@ -56,3 +56,8 @@
 - Khách mở chi tiết phim qua API danh mục công khai với bộ lọc ID. Các request xem đánh giá, bình luận và phản hồi của khách bỏ cookie và không kích hoạt chuyển hướng đăng nhập.
 - Nút Đặt vé lưu đường dẫn chọn suất cùng ID phim. Đăng nhập bằng email hoặc Google tiếp tục đúng phim đã chọn. Đích chuyển hướng được giới hạn vào đường dẫn đặt vé nội bộ.
 - Chỉ Khách hàng được tiếp tục đặt vé trực tuyến sau đăng nhập. Tài khoản vận hành đăng nhập từ nút Đặt vé sẽ về khu Quản lý. `BookingAccess.jsx` kiểm tra cả khi mở trực tiếp đường dẫn và cho tài khoản vận hành tiếp tục dùng chế độ bán vé tại quầy với `staffSell=1`.
+
+## Hộp thoại mã giảm giá (2026-12-07)
+
+- `PromotionModal.jsx` tra tên các rạp đã chọn theo nhóm qua tìm kiếm có phạm vi quyền. Rạp thiếu quyền xem hiển thị nhãn thay cho UUID. Quản lý chỉ xem mã khi thiếu quyền với ít nhất một rạp áp dụng. Việc đổi phân công rạp giữ nguyên các rạp đã gắn với mã.
+- Hộp thoại rộng tối đa 1.024 px trên desktop và giữ tiêu đề cùng các nút thao tác trong tầm nhìn khi cuộn.
