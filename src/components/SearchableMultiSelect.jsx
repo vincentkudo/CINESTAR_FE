@@ -25,6 +25,7 @@ function SearchableMultiSelect({
   selectedRemoveLabel = 'Bỏ chọn',
   loading = false,
   serverSearch = false,
+  onOpen,
   onSearchChange,
   onLoadMore,
   hasMore = false,
@@ -233,6 +234,7 @@ function SearchableMultiSelect({
               }}
               onFocus={() => {
                 if (disabled) return
+                onOpen?.()
                 setOpen(true)
               }}
               placeholder={loading ? 'Đang tải...' : open ? searchPlaceholder : placeholder}
@@ -245,6 +247,7 @@ function SearchableMultiSelect({
               disabled={disabled}
               onClick={() => {
                 if (disabled) return
+                if (!open) onOpen?.()
                 setOpen((prev) => {
                   const next = !prev
                   if (next) {

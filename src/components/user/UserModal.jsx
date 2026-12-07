@@ -17,7 +17,7 @@ import {
   buildManagedUpdatePayload,
   validateManagedUserForm,
 } from '../../utils/userManagementPayload'
-import { USER_ROLE_LABEL_VI } from '../../constants/userRoleLabels'
+import { readCurrentUserRole, USER_ROLE_LABEL_VI } from '../../constants/userRoleLabels'
 import {
   formatLifetimePaidAmount,
 } from '../../utils/customerRankDisplay'
@@ -90,6 +90,7 @@ function UserModal({
   const isView = mode === USER_MODAL_MODES.VIEW
   const readOnly = isView
   const showBank = needsBankFieldsForRole(managedRole)
+  const canEditCccd = isEdit && managedRole === MANAGED_USER_ROLES.STAFF && readCurrentUserRole() === 'ADMIN'
   const roleLabel = USER_ROLE_LABEL_VI[managedRole] || managedRole
 
   const [detail, setDetail] = useState(null)
@@ -193,6 +194,12 @@ function UserModal({
     if (!isEdit || !userId) return
 
     const payload = buildManagedUpdatePayload(form, managedRole)
+    if (canEditCccd && form.cccdLastFive !== undefined) {
+      if (form.cccdLastFive && !/^[0-9]{5}$/.test(form.cccdLastFive)) {
+        return toast.error('Nhập đúng 5 số cuối CCCD')
+      }
+      payload.cccdLastFive = form.cccdLastFive
+    }
 
     try {
       setSubmitting(true)
@@ -348,6 +355,31 @@ function UserModal({
                 />
               )}
             </div>
+
+            {canEditCccd && (
+              <div className="space-y-2">
+                <Input
+                  id="staff-cccd-last-five"
+                  label="5 số cuối CCCD"
+                  name="cccdLastFive"
+                  value={form.cccdLastFive ?? ''}
+                  onChange={handleChange}
+                  placeholder={detail?.maskedCccd || 'Nhập 5 số cuối'}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+                {detail?.maskedCccd && form.cccdLastFive !== '' && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => {
+                    setForm((prev) => ({ ...prev, cccdLastFive: '' }))
+                  }}>
+                    Xóa 5 số cuối khi lưu
+                  </Button>
+                )}
+                {detail?.maskedCccd && form.cccdLastFive === '' && (
+                  <p role="status" className="text-sm">Sẽ xóa 5 số cuối khi lưu.</p>
+                )}
+              </div>
+            )}
 
             {showBank ? (
               <>

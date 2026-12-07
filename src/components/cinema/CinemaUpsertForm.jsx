@@ -9,7 +9,7 @@ import Text from '../Text'
 import { useToast } from '../useToast'
 import OpenStreetMapForm from '../openStreetMap/OpenStreetMapForm'
 import { createCinema, getCinemaById, updateCinema } from '../../api/cinema'
-import { getUserById, searchManagers, searchStaffs } from '../../api/user'
+import { searchManagers, searchStaffs } from '../../api/user'
 import { usePagedUserOptions } from '../../hooks/usePagedUserOptions'
 import { CINEMA_STATUS_LABEL_VI, CINEMA_STATUS_OPTIONS } from '../../constants/cinemaStatusOptions'
 
@@ -40,10 +40,11 @@ function mapUserToOption(user) {
 function mapStaffToOption(user) {
   if (!user?.id) return null
   const name = user.name || 'Chưa rõ tên'
+  const displayName = user.maskedCccd ? `${name} - ${user.maskedCccd}` : name
   return {
     value: user.id,
-    tagLabel: name,
-    label: user.email ? `${name} — ${user.email}` : name,
+    tagLabel: displayName,
+    label: user.email ? `${displayName} — ${user.email}` : displayName,
   }
 }
 
@@ -117,6 +118,7 @@ function CinemaUpsertForm({
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [form, setForm] = useState({ ...EMPTY_FORM })
   const [submitting, setSubmitting] = useState(false)
+  const [staffPickerOpened, setStaffPickerOpened] = useState(false)
 
   const {
     options: managerOptionsBase,
@@ -141,7 +143,7 @@ function CinemaUpsertForm({
     onLoadMore: onStaffLoadMore,
     mergeOption: mergeStaffOption,
   } = usePagedUserOptions({
-    enabled: true,
+    enabled: !readOnly && staffPickerOpened,
     searchFn: searchStaffs,
     mapOption: mapStaffToOption,
   })
@@ -186,44 +188,21 @@ function CinemaUpsertForm({
     }
   }, [form.managerId, detail?.managerId, detail?.managerName, mergeManagerOption])
 
-  useEffect(() => {
-    const ids = new Set([
-      ...normalizeStaffIds(form.staffIds),
-      ...normalizeStaffIds(detail?.staffIds),
-    ])
-    if (!ids.size) return undefined
-
-    let cancelled = false
-    ;(async () => {
-      const staffs = await Promise.all(
-        [...ids].map(async (staffId) => {
-          try {
-            const user = await getUserById(staffId)
-            const name = user?.name || 'Chưa rõ tên'
-            const label = user?.email ? `${name} — ${user.email}` : name
-            return { staffId, label, tagLabel: name }
-          } catch {
-            return { staffId, label: staffId, tagLabel: staffId }
-          }
-        }),
-      )
-      if (cancelled) return
-      for (const staff of staffs) {
-        mergeStaffOption(staff.staffId, staff.label, staff.tagLabel)
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [form.staffIds, detail?.staffIds, mergeStaffOption])
-
   const managerOptions = managerOptionsBase
 
   const staffOptions = useMemo(() => {
     const managerId = String(form.managerId || '').trim()
-    return staffOptionsBase.filter((opt) => !managerId || String(opt.value) !== managerId)
-  }, [staffOptionsBase, form.managerId])
+    const options = new Map(staffOptionsBase.map((option) => [String(option.value), option]))
+    for (const staff of detail?.staffs || []) {
+      const option = mapStaffToOption(staff)
+      if (option) options.set(String(option.value), option)
+    }
+    for (const id of form.staffIds) {
+      if (!options.has(id)) options.set(id, { value: id, label: 'Chưa rõ tên' })
+    }
+    options.delete(managerId)
+    return [...options.values()]
+  }, [staffOptionsBase, detail?.staffs, form.managerId, form.staffIds])
 
   useEffect(() => {
     if (!form.managerId) return
@@ -237,11 +216,6 @@ function CinemaUpsertForm({
   }, [form.managerId])
 
   const viewStaffIds = normalizeStaffIds(detail?.staffIds)
-  const viewStaffOptions = viewStaffIds.map((staffId) => {
-    const option = staffOptions.find((item) => String(item.value) === staffId)
-    const name = option?.tagLabel || option?.label
-    return { value: staffId, label: name && name !== staffId ? name : 'Chưa rõ tên' }
-  })
 
   const title = isView ? 'Chi tiết rạp' : isEdit ? 'Chỉnh sửa rạp' : 'Tạo rạp mới'
   const subtitle = isView
@@ -258,9 +232,15 @@ function CinemaUpsertForm({
 
   const handleStaffChange = (e) => {
     if (readOnly) return
+    const staffIds = normalizeStaffIds(e.target.value)
+    for (const id of staffIds) {
+      if (form.staffIds.includes(id)) continue
+      const option = staffOptions.find(({ value }) => String(value) === id)
+      if (option) mergeStaffOption(id, option.label, option.tagLabel)
+    }
     setForm((prev) => ({
       ...prev,
-      staffIds: normalizeStaffIds(e.target.value),
+      staffIds,
     }))
   }
 
@@ -543,7 +523,7 @@ function CinemaUpsertForm({
                       selectedItemName="nhân viên"
                       name="staffIds"
                       values={viewStaffIds}
-                      options={viewStaffOptions}
+                      options={staffOptions}
                       placeholder="Chưa có nhân viên"
                       readOnly
                     />
@@ -606,6 +586,7 @@ function CinemaUpsertForm({
                     searchPlaceholder="Tìm theo tên hoặc email..."
                     icon="groups"
                     serverSearch
+                    onOpen={() => setStaffPickerOpened(true)}
                     onSearchChange={onStaffSearchChange}
                     onLoadMore={onStaffLoadMore}
                     hasMore={staffsHasMore}
