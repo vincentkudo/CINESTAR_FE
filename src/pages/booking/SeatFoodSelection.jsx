@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { HallLayoutForm, Icon, useToast } from '../../components'
 import { resolveMediaUrl } from '../../utils/mediaUrl'
@@ -31,10 +31,7 @@ import {
   writeJsonStorage,
 } from './bookingData'
 
-const SEAT_COUNT_SELECT_OPTIONS = [1, 2, 3, 4, 5].map((count) => ({
-  value: String(count),
-  label: `${count} ghế`,
-}))
+const SUGGESTED_SEAT_COUNTS = [1, 2, 3, 4, 5]
 
 function resolveSuggestionSeatLabels(seatMap, seatCodes) {
   const labels = []
@@ -65,7 +62,6 @@ function SeatFoodSelection() {
   const [error, setError] = useState('')
   const [suggestSeatCount, setSuggestSeatCount] = useState(1)
   const [preferCoupleSeat, setPreferCoupleSeat] = useState(false)
-  const [suggestLoading, setSuggestLoading] = useState(false)
 
   const staffSellMode = isStaffSellMode(searchParams)
 
@@ -167,54 +163,28 @@ function SeatFoodSelection() {
     setSelectedSeats(labels)
   }
 
-  const showSuggestionCandidate = useCallback(
-    (candidate) => {
-      const labels = resolveSuggestionSeatLabels(seatMap, candidate?.seatCodes)
-      if (labels.length === 0 || labels.length > MAX_BOOKING_SEATS) {
-        setSuggestedSeats([])
-        return false
-      }
-      setSuggestedSeats(labels)
-      return true
-    },
-    [seatMap],
-  )
-
-  const fetchSeatSuggestions = useCallback(
-    async ({ autoApplyBest = false, silent = false } = {}) => {
-      if (!showtimeId || !seatMap) return
-      setSuggestLoading(true)
-      try {
-        const data = await getSeatSuggestions(showtimeId, {
-          seatCount: suggestSeatCount,
-          preferCoupleSeat,
-        })
-        const list = Array.isArray(data?.candidates) ? data.candidates : []
-        if (list.length === 0) {
-          setSuggestedSeats([])
-          if (!silent) toast.info('Không tìm thấy phương án ghế phù hợp')
-          return
-        }
-        if (autoApplyBest) {
-          showSuggestionCandidate(list[0])
-        }
-      } catch (e) {
-        setSuggestedSeats([])
-        if (!silent) toast.error(e?.message || 'Không gợi ý được ghế')
-      } finally {
-        setSuggestLoading(false)
-      }
-    },
-    [showSuggestionCandidate, preferCoupleSeat, seatMap, showtimeId, suggestSeatCount, toast],
-  )
-
   useEffect(() => {
     if (!showtimeId || !seatMap || loading) return undefined
-    const timer = setTimeout(() => {
-      fetchSeatSuggestions({ autoApplyBest: true, silent: true })
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const data = await getSeatSuggestions(
+          showtimeId,
+          { seatCount: suggestSeatCount, preferCoupleSeat },
+          { signal: controller.signal },
+        )
+        if (controller.signal.aborted) return
+        const labels = resolveSuggestionSeatLabels(seatMap, data?.candidates?.[0]?.seatCodes)
+        setSuggestedSeats(labels.length <= MAX_BOOKING_SEATS ? labels : [])
+      } catch {
+        if (!controller.signal.aborted) setSuggestedSeats([])
+      }
     }, 200)
-    return () => clearTimeout(timer)
-  }, [fetchSeatSuggestions, loading, seatMap, showtimeId])
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [loading, preferCoupleSeat, seatMap, showtimeId, suggestSeatCount])
 
   const handleContinueToPayment = () => {
     if (!showtime || selectedSeats.length === 0) {
@@ -310,25 +280,38 @@ function SeatFoodSelection() {
             </header>
 
             <div className="cinema-seat-preferences">
-              <label>
-                <span>Số ghế gợi ý</span>
-                <select
-                  name="suggestSeatCount"
-                  value={String(suggestSeatCount)}
-                  onChange={(event) => setSuggestSeatCount(Number(event.target.value))}
-                  disabled={suggestLoading}
-                >
-                  {SEAT_COUNT_SELECT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
+              <fieldset className="cinema-seat-count">
+                <legend className="sr-only">Số ghế gợi ý</legend>
+                <span aria-hidden="true">Số ghế gợi ý</span>
+                <div className="cinema-seat-count-options">
+                  {SUGGESTED_SEAT_COUNTS.map((count) => (
+                    <label key={count}>
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="suggestSeatCount"
+                        value={count}
+                        aria-label={`${count} ghế`}
+                        checked={suggestSeatCount === count}
+                        onChange={() => {
+                          setSuggestedSeats([])
+                          setSuggestSeatCount(count)
+                        }}
+                      />
+                      <span aria-hidden="true">{count}</span>
+                    </label>
                   ))}
-                </select>
-              </label>
+                </div>
+              </fieldset>
               <label className="cinema-check">
                 <input
                   type="checkbox"
                   name="preferCoupleSeat"
                   checked={preferCoupleSeat}
-                  onChange={(event) => setPreferCoupleSeat(event.target.checked)}
+                  onChange={(event) => {
+                    setSuggestedSeats([])
+                    setPreferCoupleSeat(event.target.checked)
+                  }}
                 />
                 Ưu tiên ghế đôi
               </label>

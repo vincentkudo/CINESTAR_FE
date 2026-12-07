@@ -213,8 +213,7 @@
 .cinema-guest-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem); gap: .85rem; align-items: end; }
 .cinema-field-label { display: block; color: var(--cinema-text); font-size: .9rem; font-weight: 800; }
 .cinema-page .surface-input,
-.cinema-page .cinema-dropdown,
-.cinema-seat-preferences select {
+.cinema-page .cinema-dropdown {
   border-color: var(--cinema-outline);
   background: var(--cinema-panel);
   color: var(--cinema-text);
@@ -269,9 +268,29 @@
 .cinema-showtime h2 { font-size: 1.15rem; font-weight: 800; }
 .cinema-showtime p { margin-top: .15rem; color: var(--cinema-muted); font-size: .85rem; }
 .cinema-seat-preferences { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.1rem; padding-block: .85rem; font-size: .86rem; }
-.cinema-seat-preferences label { display: inline-flex; align-items: center; gap: .45rem; }
-.cinema-seat-preferences select { min-height: 2.6rem; padding-inline: .5rem; border: 1px solid var(--cinema-outline); border-radius: .45rem; }
-.cinema-check { min-height: 2.6rem; }
+.cinema-seat-count { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; font-weight: 700; }
+.cinema-seat-count-options {
+  display: inline-grid;
+  grid-template-columns: repeat(5, minmax(2.25rem, 1fr));
+  gap: .18rem;
+  padding: .2rem;
+  border: 1px solid var(--cinema-border);
+  border-radius: .68rem;
+  background: var(--cinema-raised);
+}
+.cinema-seat-count-options label { position: relative; cursor: pointer; }
+.cinema-seat-count-options span {
+  display: grid;
+  min-height: 2.25rem;
+  place-items: center;
+  border-radius: .45rem;
+  color: var(--cinema-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cinema-seat-count-options label:hover span { background: var(--cinema-panel); color: var(--cinema-text); }
+.cinema-seat-count-options input:checked + span { background: var(--cinema-accent); color: var(--cinema-accent-ink); }
+.cinema-seat-count-options input:focus-visible + span { outline: 2px solid var(--cinema-link); outline-offset: 2px; }
+.cinema-check { display: inline-flex; min-height: 2.6rem; align-items: center; gap: .45rem; }
 .cinema-check input { width: 1.2rem; height: 1.2rem; accent-color: var(--cinema-link); }
 .cinema-seat-map { overflow: hidden; border: 1px solid var(--cinema-border); border-radius: .95rem; background: var(--cinema-raised); }
 .cinema-seat-scroll { overflow-x: auto; padding: .65rem .65rem .85rem; scrollbar-color: var(--cinema-outline) transparent; }
