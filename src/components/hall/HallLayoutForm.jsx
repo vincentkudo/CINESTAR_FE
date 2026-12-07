@@ -11,7 +11,9 @@ import {
   SEAT_TYPE,
   SEAT_TYPE_CELL_CLASS,
   SEAT_TYPE_LABEL_VI,
+  SEAT_TYPE_OPTIONS,
 } from '../../constants/hallStatusOptions'
+import './hallLayout.css'
 import {
   MAX_LAYOUT_SIZE,
   MIN_LAYOUT_SIZE,
@@ -34,6 +36,7 @@ import {
 } from './hallLayoutUtils'
 
 const EMPTY_HOVER_PREVIEW = { keys: [], canPaint: false }
+const SEAT_MARK = { STANDARD: '•', VIP: '★', COUPLE: '♥' }
 
 function labelsToKeySet(labels) {
   const set = new Set()
@@ -75,6 +78,7 @@ function HallLayoutForm({
   const isEditor = mode === 'editor'
   const isBooking = mode === 'booking'
   const isPicker = mode === 'picker' || isBooking
+  const isManagement = isEditor || mode === 'view'
   const readOnly = mode === 'view' || readOnlyProp || isPicker
 
   const [layoutInit] = useState(() => createLayoutState(value))
@@ -291,10 +295,10 @@ function HallLayoutForm({
       painted && coupleGrid[row]?.[col] >= 0 ? coupleGrid[row][col] : null
     const coupleSide =
       seatType === SEAT_TYPE.COUPLE ? resolveCoupleSide(coupleGrid, row, col) : null
-    const paintedClass = seatType ? SEAT_TYPE_CELL_CLASS[seatType] || '' : ''
+    const paintedClass = seatType && !isManagement ? SEAT_TYPE_CELL_CLASS[seatType] || '' : ''
     const canPaint = isEditor && isHover && hoverPreview.canPaint
     const showCoupleJoin =
-      seatType === SEAT_TYPE.COUPLE && coupleSide && (isEditor || isBooking)
+      seatType === SEAT_TYPE.COUPLE && coupleSide && isBooking
     const coupleJoinClass = showCoupleJoin
       ? COUPLE_CELL_JOIN_CLASS[coupleSide] || ''
       : ''
@@ -318,11 +322,11 @@ function HallLayoutForm({
         data-couple-index={coupleIndex != null && coupleIndex >= 0 ? coupleIndex : undefined}
         data-couple-side={coupleSide || undefined}
         data-seat-state={isBooking && painted ? seatState : undefined}
-        data-seat-type={isBooking && painted ? seatType : undefined}
-        aria-hidden={isBooking && !painted ? true : undefined}
+        data-seat-type={(isBooking || isManagement) && painted ? seatType : undefined}
+        aria-hidden={(isBooking || mode === 'view') && !painted ? true : undefined}
         aria-label={isBooking && painted
           ? `Ghế ${seatLabel}${seatType === SEAT_TYPE.COUPLE ? ' · Ghế đôi' : seatType === SEAT_TYPE.VIP ? ' · VIP' : ''}${isReserved ? ' · Đã đặt' : isSuggested ? ' · Gợi ý' : ''}`
-          : undefined}
+          : isManagement && painted ? `Ghế ${seatLabel} · ${SEAT_TYPE_LABEL_VI[seatType]}` : undefined}
         aria-pressed={isBooking && painted && !isReserved ? isManuallySelected : undefined}
         title={
           painted
@@ -330,10 +334,14 @@ function HallLayoutForm({
               ? isReserved
                 ? `${seatLabel} · Đã đặt`
                 : seatLabel
-              : SEAT_TYPE_LABEL_VI[seatType] || seatType
+              : `${seatLabel} · ${SEAT_TYPE_LABEL_VI[seatType] || seatType}`
             : `Hàng ${row}, cột ${col}`
         }
-        onClick={isBooking ? () => toggleSeatSelection(row, col) : undefined}
+        onClick={isBooking
+          ? () => toggleSeatSelection(row, col)
+          : isEditor && !readOnly ? (event) => {
+            if (event.detail === 0) paintAt(row, col)
+          } : undefined}
         onMouseDown={isBooking ? undefined : (e) => {
           e.preventDefault()
           handlePointerDown(row, col)
@@ -347,7 +355,9 @@ function HallLayoutForm({
         className={isBooking
           ? `cinema-seat ${coupleJoinClass}`
           : [
-          'aspect-square min-h-[28px] max-h-[36px] w-full min-w-0 max-w-full box-border rounded-md border flex items-center justify-center text-[10px] font-bold transition',
+          isManagement
+            ? 'hall-layout-seat'
+            : 'aspect-square min-h-[28px] max-h-[36px] w-full min-w-0 max-w-full box-border rounded-md border flex items-center justify-center text-[10px] font-bold transition',
           isPicker && painted
             ? isReserved
               ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-600'
@@ -359,7 +369,7 @@ function HallLayoutForm({
             : painted
               ? paintedClass
               : isEditor
-                ? 'border-dashed border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-900/40 text-slate-400'
+                ? 'hall-layout-empty'
                 : 'border-transparent bg-transparent text-transparent',
           coupleJoinClass,
           canPaint && hoverMergeSide
@@ -379,13 +389,7 @@ function HallLayoutForm({
               ? isReserved ? '×' : isManuallySelected ? '✓' : col
               : isPicker
                 ? seatLabel
-              : seatType === SEAT_TYPE.COUPLE
-                ? '♥'
-                : seatType === SEAT_TYPE.VIP
-                  ? 'V'
-                  : seatType === SEAT_TYPE.STANDARD
-                    ? 'G'
-                    : null}
+                : SEAT_MARK[seatType]}
           </span>
         ) : isEditor ? (
           <span className="text-slate-300 dark:text-slate-600">+</span>
@@ -432,18 +436,16 @@ function HallLayoutForm({
         <div className="flex flex-wrap gap-2">
           {HALL_LAYOUT_BRUSH_OPTIONS.map((opt) => {
             const active = brush === opt.value
-            const seatClass =
-              opt.value !== HALL_LAYOUT_BRUSH.ERASER
-                ? SEAT_TYPE_CELL_CLASS[opt.value] || ''
-                : 'bg-slate-500/10 border-slate-400/40 text-slate-600'
             return (
               <button
                 key={opt.value}
                 type="button"
+                data-seat-type={opt.value}
+                aria-pressed={active}
                 onClick={() => setBrush(opt.value)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                className={`hall-layout-tool inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                   active ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-slate-900' : ''
-                } ${seatClass}`}
+                }`}
               >
                 <Icon name={opt.icon} className="text-base" />
                 {opt.label}
@@ -453,13 +455,25 @@ function HallLayoutForm({
         </div>
       ) : null}
 
-      <div className={isBooking ? 'cinema-seat-map' : 'rounded-xl border border-slate-200 dark:border-primary/20 bg-slate-50/50 dark:bg-background-dark/40 p-4 overflow-x-auto'}>
-        <div className={isBooking ? 'cinema-seat-scroll' : undefined} tabIndex={isBooking ? 0 : undefined} role={isBooking ? 'region' : undefined} aria-label={isBooking ? 'Lưới ghế' : undefined}>
+      <div className={isBooking ? 'cinema-seat-map' : isManagement ? 'hall-layout-map' : 'rounded-xl border border-slate-200 dark:border-primary/20 bg-slate-50/50 dark:bg-background-dark/40 p-4 overflow-x-auto'}>
+        {isManagement && (
+          <ul className="hall-layout-legend" aria-label="Chú thích ghế">
+            {SEAT_TYPE_OPTIONS.map(({ value, label }) => (
+              <li key={value}>
+                <span data-seat-type={value} aria-hidden="true">{SEAT_MARK[value]}</span>
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={isBooking ? 'cinema-seat-scroll' : isManagement ? 'themed-scrollbar overflow-x-auto px-2 pb-3 sm:px-4' : undefined} tabIndex={isBooking || isManagement ? 0 : undefined} role={isBooking || isManagement ? 'region' : undefined} aria-label={isBooking || isManagement ? 'Lưới ghế' : undefined}>
           <div className={isBooking ? 'cinema-seat-track' : undefined}
-            style={isBooking ? { minWidth: `${totalCols * 38 + 25}px`, maxWidth: `${totalCols * 44 + 25}px` } : undefined}
+            style={isBooking
+              ? { minWidth: `${totalCols * 38 + 25}px`, maxWidth: `${totalCols * 44 + 25}px` }
+              : isManagement ? { minWidth: `${totalCols * 36 + 30}px` } : undefined}
           >
           <div
-            className={isBooking ? 'cinema-screen' : 'mx-auto mb-3 max-w-full rounded-md bg-slate-800 py-1.5 text-center text-[10px] font-bold uppercase tracking-widest text-slate-300'}
+            className={isBooking ? 'cinema-screen' : isManagement ? 'hall-layout-screen' : 'mx-auto mb-3 max-w-full rounded-md bg-slate-800 py-1.5 text-center text-[10px] font-bold uppercase tracking-widest text-slate-300'}
             style={{ maxWidth: `${Math.min(totalCols * 36, 720)}px` }}
           >
             Màn hình
@@ -468,14 +482,14 @@ function HallLayoutForm({
           <div
             className="mx-auto grid gap-1 select-none overflow-visible"
             style={{
-              gridTemplateColumns: `${isBooking ? '21px ' : ''}repeat(${totalCols}, minmax(28px, 1fr))`,
-              maxWidth: isBooking ? undefined : `${totalCols * 36}px`,
+              gridTemplateColumns: `${isBooking || isManagement ? '21px ' : ''}repeat(${totalCols}, minmax(28px, 1fr))`,
+              maxWidth: isBooking ? undefined : `${totalCols * (isManagement ? 42 : 36) + (isManagement ? 25 : 0)}px`,
             }}
             onMouseLeave={() => setHoverPreview(EMPTY_HOVER_PREVIEW)}
           >
             {Array.from({ length: totalRows }, (_, ri) => ri + 1).map((row) => (
               <Fragment key={row}>
-                {isBooking && <span className="cinema-seat-row" aria-hidden="true">{formatSeatLabel(row, 1).replace(/\d+$/, '')}</span>}
+                {(isBooking || isManagement) && <span className="cinema-seat-row" aria-hidden="true">{formatSeatLabel(row, 1).replace(/\d+$/, '')}</span>}
                 {Array.from({ length: totalCols }, (_, index) => renderSeat(row, index + 1))}
               </Fragment>
             ))}
@@ -483,13 +497,11 @@ function HallLayoutForm({
           </div>
         </div>
 
-        {!isBooking && (
+        {(isEditor || (!isBooking && isPicker)) && (
         <Text variant="small" className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
           {isPicker
             ? 'Nhấn ghế trống để chọn hoặc bỏ chọn. Ghế đôi chọn theo cặp.'
-            : mode === 'view'
-              ? 'Chế độ xem sơ đồ ghế'
-              : 'Chọn loại ghế, nhấn hoặc giữ chuột để vẽ. Ghế đôi chiếm 2 ô ngang (cùng số = một cặp).'}
+            : 'Chọn loại ghế rồi nhấn hoặc kéo để vẽ. Ghế đôi chiếm 2 ô liền nhau.'}
           {isEditor ? ` · Đã vẽ: ${seatCount} ô ghế` : null}
         </Text>
         )}

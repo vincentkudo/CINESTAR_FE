@@ -1,0 +1,72 @@
+.hall-layout-map {
+  @apply min-w-0 rounded-2xl border border-slate-200 bg-slate-50 pb-2 dark:border-slate-700 dark:bg-slate-950/[.35];
+}
+
+.hall-layout-legend {
+  @apply flex flex-wrap justify-center gap-x-4 gap-y-2 px-3 py-3 text-xs font-semibold text-slate-700 dark:text-slate-200;
+}
+
+.hall-layout-legend li {
+  @apply inline-flex items-center gap-2;
+}
+
+.hall-layout-screen {
+  @apply mx-auto mb-4 rounded-b-2xl border-t-2 border-sky-400 bg-gradient-to-b from-sky-100 to-transparent py-2 text-center text-[10px] font-bold uppercase tracking-widest text-sky-900 dark:border-sky-300 dark:from-sky-400/20 dark:text-sky-200;
+}
+
+.hall-layout-seat {
+  @apply relative grid aspect-square w-full place-items-center rounded-t-[9px] rounded-b-[5px] border border-transparent text-xs font-bold;
+}
+
+.hall-layout-seat[data-seat-type],
+.hall-layout-legend [data-seat-type],
+.hall-layout-tool {
+  color: var(--hall-seat-ink, inherit);
+  background: var(--hall-seat-fill, transparent);
+  border-color: var(--hall-seat-edge, currentColor);
+}
+
+.hall-layout-seat[data-seat-type] {
+  box-shadow: inset 0 -4px 0 rgb(15 23 42 / 22%), inset 0 1px 0 rgb(255 255 255 / 27%);
+}
+
+.hall-layout-legend [data-seat-type] {
+  @apply grid size-5 place-items-center rounded-md border;
+}
+
+.hall-layout-empty {
+  @apply border-dashed border-slate-300 bg-white/70 dark:border-slate-600 dark:bg-slate-900/40;
+}
+
+.hall-layout-seat[data-couple-side='LEFT'] {
+  width: calc(100% + 4px);
+  height: 100%;
+  aspect-ratio: auto;
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.hall-layout-seat[data-couple-side='RIGHT'] {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='STANDARD'] {
+  --hall-seat-ink: #083344;
+  --hall-seat-fill: linear-gradient(160deg, #85f2df, #42c8bc);
+  --hall-seat-edge: #15968e;
+}
+
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='VIP'] {
+  --hall-seat-ink: #452900;
+  --hall-seat-fill: linear-gradient(160deg, #ffe899, #ffbd4b);
+  --hall-seat-edge: #b97709;
+}
+
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='COUPLE'] {
+  --hall-seat-ink: #4c154e;
+  --hall-seat-fill: linear-gradient(160deg, #f7c4ff, #e695ea);
+  --hall-seat-edge: #af55b6;
+}

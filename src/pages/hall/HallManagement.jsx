@@ -237,7 +237,7 @@ function HallManagement() {
                       >
                         <td className="px-6 py-4 font-semibold">{hall.name || '—'}</td>
                         <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
-                          {getHallCinemaLabel(hall)}
+                          {getHallCinemaLabel(hall, managedCinemaOptions)}
                         </td>
                         <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
                           {seatCount(hall)} ghế

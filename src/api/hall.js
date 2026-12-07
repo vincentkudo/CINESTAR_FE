@@ -15,7 +15,7 @@ export function mapCinemasToSelectOptions(
 ) {
   const items = (Array.isArray(cinemas) ? cinemas : []).map((c) => ({
     value: c.id,
-    label: c.name || c.code || String(c.id),
+    label: c.name || c.code || 'Chưa có tên rạp',
   }))
   if (includeAll) {
     return [{ value: '', label: allLabel }, ...items]
@@ -23,10 +23,12 @@ export function mapCinemasToSelectOptions(
   return items
 }
 
-/** Tên rạp từ HallResponse (cinemaResponse hoặc cinemaId) */
-export function getHallCinemaLabel(hall) {
-  if (!hall) return '—'
-  return hall.cinemaResponse?.name || hall.cinemaId || '—'
+/** Dùng ID để tra tên khi phản hồi không có sẵn tên rạp. */
+export function getHallCinemaLabel(hall, cinemaOptions = []) {
+  const cinema = hall?.cinemaResponse
+  const cinemaId = hall?.cinemaId || cinema?.id
+  return cinema?.name || cinema?.code ||
+    cinemaOptions.find(({ value }) => value === cinemaId)?.label || 'Chưa rõ tên rạp'
 }
 
 /** Body tạo/cập nhật phòng — BE bắt buộc cinemaId */

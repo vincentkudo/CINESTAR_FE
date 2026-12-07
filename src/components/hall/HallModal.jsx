@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Button from '../Button'
 import CustomSelect from '../CustomSelect'
@@ -10,9 +10,11 @@ import {
   buildHallWritePayload,
   createHall,
   getHallById,
+  getHallCinemaLabel,
   updateHall,
 } from '../../api/hall'
 import {
+  HALL_STATUS_BADGE_CLASS,
   HALL_STATUS_LABEL_VI,
   HALL_STATUS_OPTIONS,
 } from '../../constants/hallStatusOptions'
@@ -68,6 +70,8 @@ function countLayoutSeats(layout) {
  */
 function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCancel, onSubmitted }) {
   const toast = useToast()
+  const titleId = useId()
+  const formId = useId()
   const isCreate = mode === 'create'
   const isEdit = mode === 'edit'
   const isView = mode === 'view'
@@ -194,39 +198,38 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
     : isEdit
       ? 'Chỉnh sửa phòng chiếu'
       : 'Tạo phòng chiếu mới'
-  const subtitle = isView
-    ? 'Thông tin phòng chiếu từ hệ thống.'
-    : isEdit
-      ? 'Cập nhật thông tin và sơ đồ ghế.'
-      : 'Nhập thông tin và vẽ sơ đồ ghế cho phòng mới.'
-
   const seatTotal = detail?.seats?.length ?? countLayoutSeats(layoutDefinition)
 
   if (!isOpen || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4">
       <button
         type="button"
         aria-label={`Đóng modal ${title.toLowerCase()}`}
-        className="absolute inset-0 bg-black/60"
+        className="absolute inset-0 bg-black/65 backdrop-blur-sm"
         onClick={() => {
           if (!submitting && !loadingDetail) onCancel?.()
         }}
       />
-      <div className="modal-scroll-outer relative z-[101] w-full max-w-4xl max-h-[90vh] surface-panel shadow-2xl dark:bg-[#1a1228]">
-        <div className="themed-scrollbar modal-scrollbar modal-scroll-inner p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-3 mb-6">
-          <div>
-            <Text variant="h2" className="text-2xl font-bold text-slate-900 dark:text-white">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="modal-scroll-outer surface-panel relative z-[101] flex max-h-[94dvh] w-full max-w-5xl flex-col shadow-2xl"
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-7 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+              <Icon name="meeting_room" className="text-[22px]" />
+            </span>
+            <h2 id={titleId} className="text-lg font-bold leading-tight text-slate-900 dark:text-white sm:text-xl">
               {title}
-            </Text>
-            <Text variant="small" className="text-sm text-slate-500 dark:text-slate-400">
-              {subtitle}
-            </Text>
+            </h2>
           </div>
           <Button
             type="button"
+            aria-label="Đóng"
             variant="ghost"
             size="sm"
             className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -235,8 +238,9 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
           >
             <Icon name="close" />
           </Button>
-        </div>
+        </header>
 
+        <div className="themed-scrollbar modal-scrollbar min-h-0 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
         {shouldShowLoading ? (
           <div className="min-h-[34rem]">
             <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-slate-500 dark:text-slate-400 mb-5">
@@ -244,8 +248,30 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
             </div>
           </div>
         ) : (
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <form id={formId} className="space-y-5" onSubmit={handleSubmit}>
+            {isView ? (
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-slate-950/20 sm:grid-cols-4">
+                <div>
+                  <dt className="mb-1 text-slate-500 dark:text-slate-400">Tên phòng</dt>
+                  <dd className="break-words font-semibold">{form.name || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-slate-500 dark:text-slate-400">Rạp</dt>
+                  <dd className="break-words font-semibold">{getHallCinemaLabel(detail, cinemaOptions)}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-slate-500 dark:text-slate-400">Số ghế</dt>
+                  <dd className="font-semibold tabular-nums">{seatTotal}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-slate-500 dark:text-slate-400">Trạng thái</dt>
+                  <dd className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${HALL_STATUS_BADGE_CLASS[form.status] || 'border-slate-300'}`}>
+                    {HALL_STATUS_LABEL_VI[form.status] || 'Chưa xác định'}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Input
                 label="Tên phòng"
                 name="name"
@@ -253,20 +279,7 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                 onChange={handleChange}
                 placeholder="Phòng chiếu 1"
                 icon="meeting_room"
-                disabled={readOnly}
-                readOnly={readOnly}
               />
-              {readOnly ? (
-                <Input
-                  label="Rạp"
-                  name="cinemaName"
-                  value={detail?.cinemaResponse?.name || detail?.cinemaId || '—'}
-                  onChange={() => {}}
-                  icon="theaters"
-                  disabled
-                  readOnly
-                />
-              ) : (
                 <CustomSelect
                   label="Rạp"
                   name="cinemaId"
@@ -280,37 +293,18 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                   disabled={cinemaOptions.length === 0}
                   placeholder="Chọn rạp"
                 />
-              )}
+                <CustomSelect
+                  label="Trạng thái"
+                  name="status"
+                  value={form.status}
+                  onChange={handleChange}
+                  options={HALL_STATUS_OPTIONS}
+                />
             </div>
-
-            {isView && detail ? (
-              <Input
-                label="Số ghế"
-                name="seatCount"
-                value={String(seatTotal)}
-                onChange={() => {}}
-                icon="event_seat"
-                disabled
-                readOnly
-              />
-            ) : null}
-
-            <CustomSelect
-              label="Trạng thái"
-              name="status"
-              value={form.status}
-              onChange={handleChange}
-              options={HALL_STATUS_OPTIONS}
-              disabled={readOnly}
-            />
+            )}
 
             <div>
-              <Text
-                variant="small"
-                className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 block"
-              >
-                Sơ đồ ghế
-              </Text>
+              <h3 className="mb-2 text-base font-bold">Sơ đồ ghế</h3>
               <HallLayoutForm
                 mode={readOnly ? 'view' : 'editor'}
                 value={layoutDefinition}
@@ -320,37 +314,15 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
 
             {isView && detail ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <Input
-                  label="Ngày tạo"
-                  name="timeCreated"
-                  value={formatDateTime(detail.timeCreated)}
-                  onChange={() => {}}
-                  icon="event"
-                  disabled
-                  readOnly
-                />
-                <Input
-                  label="Cập nhật"
-                  name="timeUpdated"
-                  value={formatDateTime(detail.timeUpdated)}
-                  onChange={() => {}}
-                  icon="update"
-                  disabled
-                  readOnly
-                />
+                <p className="text-slate-500 dark:text-slate-400">Ngày tạo · <time className="text-slate-800 dark:text-slate-200">{formatDateTime(detail.timeCreated)}</time></p>
+                <p className="text-slate-500 dark:text-slate-400">Cập nhật · <time className="text-slate-800 dark:text-slate-200">{formatDateTime(detail.timeUpdated)}</time></p>
               </div>
             ) : null}
 
-            {isView && hallId ? (
-              <Text variant="small" className="text-xs text-slate-400">
-                ID: {hallId}
-                {form.status
-                  ? ` · ${HALL_STATUS_LABEL_VI[form.status] || form.status}`
-                  : ''}
-              </Text>
-            ) : null}
-
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          </form>
+        )}
+        </div>
+            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-7">
               <Button
                 type="button"
                 variant="ghost"
@@ -360,7 +332,7 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                 {isView ? 'Đóng' : 'Hủy'}
               </Button>
               {!isView ? (
-                <Button type="submit" variant="primary" disabled={submitting || loadingDetail}>
+                <Button form={formId} type="submit" variant="primary" disabled={submitting || shouldShowLoading}>
                   {submitting
                     ? 'Đang lưu...'
                     : isEdit
@@ -368,10 +340,7 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                       : 'Tạo phòng'}
                 </Button>
               ) : null}
-            </div>
-          </form>
-        )}
-        </div>
+            </footer>
       </div>
     </div>,
     document.body,
