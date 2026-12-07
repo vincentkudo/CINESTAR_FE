@@ -4,7 +4,6 @@ import Button from '../Button'
 import CustomSelect from '../CustomSelect'
 import Icon from '../Icon'
 import Input from '../Input'
-import Text from '../Text'
 import { useToast } from '../useToast'
 import {
   buildHallWritePayload,
@@ -243,8 +242,8 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
         <div className="themed-scrollbar modal-scrollbar min-h-0 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
         {shouldShowLoading ? (
           <div className="min-h-[34rem]">
-            <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-slate-500 dark:text-slate-400 mb-5">
-            Đang tải thông tin phòng chiếu...
+            <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-slate-500 dark:text-slate-400 mb-5">
+              Đang tải thông tin phòng chiếu...
             </div>
           </div>
         ) : (
@@ -271,15 +270,15 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                 </div>
               </dl>
             ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Input
-                label="Tên phòng"
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-                placeholder="Phòng chiếu 1"
-                icon="meeting_room"
-              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Input
+                  label="Tên phòng"
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Phòng chiếu 1"
+                  icon="meeting_room"
+                />
                 <CustomSelect
                   label="Rạp"
                   name="cinemaId"
@@ -300,7 +299,7 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
                   onChange={handleChange}
                   options={HALL_STATUS_OPTIONS}
                 />
-            </div>
+              </div>
             )}
 
             <div>
@@ -322,25 +321,16 @@ function HallModal({ isOpen, mode = 'create', hallId, cinemaOptions = [], onCanc
           </form>
         )}
         </div>
-            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-7">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onCancel}
-                disabled={submitting}
-              >
-                {isView ? 'Đóng' : 'Hủy'}
-              </Button>
-              {!isView ? (
-                <Button form={formId} type="submit" variant="primary" disabled={submitting || shouldShowLoading}>
-                  {submitting
-                    ? 'Đang lưu...'
-                    : isEdit
-                      ? 'Lưu thay đổi'
-                      : 'Tạo phòng'}
-                </Button>
-              ) : null}
-            </footer>
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-7">
+          <Button type="button" size="sm" variant="secondary" onClick={onCancel} disabled={submitting}>
+            {isView ? 'Đóng' : 'Hủy'}
+          </Button>
+          {!isView ? (
+            <Button form={formId} type="submit" size="sm" variant="primary" disabled={submitting || shouldShowLoading}>
+              {submitting ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo phòng'}
+            </Button>
+          ) : null}
+        </footer>
       </div>
     </div>,
     document.body,

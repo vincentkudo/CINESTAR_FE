@@ -10,8 +10,6 @@
   --cinema-accent: #ffc65c;
   --cinema-accent-hover: #f1b342;
   --cinema-accent-ink: #171207;
-  --cinema-seat-vip: #79529a;
-  --cinema-seat-couple: #78512a;
   --cinema-seat-suggestion: #13638b;
   --cinema-seat-reserved: #e4ded5;
   --cinema-error: #9b2634;
@@ -32,8 +30,6 @@
   --cinema-border: #394559;
   --cinema-outline: #8895aa;
   --cinema-link: #ffc65c;
-  --cinema-seat-vip: #c9a3ed;
-  --cinema-seat-couple: #d7a66d;
   --cinema-seat-suggestion: #8ed4fb;
   --cinema-seat-reserved: #424b5b;
   --cinema-error: #ffb5bd;
@@ -277,14 +273,17 @@
 .cinema-seat-preferences select { min-height: 2.6rem; padding-inline: .5rem; border: 1px solid var(--cinema-outline); border-radius: .45rem; }
 .cinema-check { min-height: 2.6rem; }
 .cinema-check input { width: 1.2rem; height: 1.2rem; accent-color: var(--cinema-link); }
-.cinema-seat-scroll { overflow-x: auto; padding: .35rem; scrollbar-color: var(--cinema-outline) transparent; }
+.cinema-seat-map { overflow: hidden; border: 1px solid var(--cinema-border); border-radius: .95rem; background: var(--cinema-raised); }
+.cinema-seat-scroll { overflow-x: auto; padding: .65rem .65rem .85rem; scrollbar-color: var(--cinema-outline) transparent; }
+.cinema-seat-scroll:focus-visible { outline-offset: -3px; }
 .cinema-seat-track { margin-inline: auto; }
 .cinema-screen {
   margin: .45rem auto 1rem;
   padding-top: .42rem;
-  border-top: 3px solid var(--cinema-outline);
-  border-radius: 50% 50% 0 0 / .7rem .7rem 0 0;
-  color: var(--cinema-muted);
+  border-top: 2px solid var(--cinema-seat-suggestion);
+  border-radius: 0 0 .9rem .9rem;
+  background: linear-gradient(color-mix(in srgb, var(--cinema-seat-suggestion) 17%, transparent), transparent);
+  color: var(--cinema-text);
   text-align: center;
   font-size: .79rem;
   font-weight: 700;
@@ -296,25 +295,33 @@
   min-height: 2.12rem;
   place-items: center;
   border: 1px solid var(--cinema-outline);
-  border-radius: .38rem;
+  border-radius: .55rem .55rem .28rem .28rem;
   color: var(--cinema-text);
   font-size: .76rem;
   font-weight: 800;
   line-height: 1;
 }
 button.cinema-seat:not([data-seat-state]) { visibility: hidden; }
-button.cinema-seat:not(:disabled):hover { background: var(--cinema-raised); border-color: var(--cinema-link); }
-.cinema-seat[data-seat-type="VIP"] { border-color: var(--cinema-seat-vip); }
-.cinema-seat[data-seat-type="COUPLE"] { border-color: var(--cinema-seat-couple); }
-.cinema-seat[data-seat-state="suggested"] { border: 2px dashed var(--cinema-seat-suggestion); }
-.cinema-seat[data-seat-state="selected"],
-button.cinema-seat[data-seat-state="selected"]:not(:disabled):hover {
-  border-color: var(--cinema-link);
-  background: var(--cinema-accent);
-  color: var(--cinema-accent-ink);
+button.cinema-seat:not(:disabled):hover { filter: brightness(1.12); }
+button.cinema-seat[data-seat-state] { position: relative; box-shadow: inset 0 -3px 0 rgb(15 23 42 / 23%); }
+.cinema-seat-state-mark { position: absolute; top: .12rem; right: .16rem; font-size: .56rem; line-height: 1; }
+.cinema-seat[data-seat-state="available"] {
+  border-color: var(--hall-seat-edge, var(--cinema-outline));
+  background: var(--hall-seat-fill, var(--cinema-panel));
+  color: var(--hall-seat-ink, var(--cinema-text));
+}
+.cinema-seat[data-seat-state="suggested"] {
+  border: 2px dashed var(--cinema-seat-suggestion);
+  background: color-mix(in srgb, var(--cinema-seat-suggestion) 18%, var(--cinema-panel));
+  color: var(--cinema-text);
+}
+.cinema-seat[data-seat-state="selected"] {
+  border-color: #8ba8ff;
+  background: linear-gradient(160deg, #415dc6, #2b4091);
+  color: #fff;
 }
 .cinema-seat[data-seat-state="reserved"] { cursor: not-allowed; background: var(--cinema-seat-reserved); border-color: transparent; }
-.cinema-seat-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem 1rem; margin-top: .9rem; color: var(--cinema-muted); font-size: .78rem; }
+.cinema-seat-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem .95rem; border-top: 1px solid var(--cinema-border); padding: .75rem; color: var(--cinema-muted); font-size: .78rem; }
 .cinema-seat-legend li { display: flex; align-items: center; gap: .35rem; }
 .cinema-seat-legend .cinema-seat { min-height: 1.1rem; width: 1.1rem; border-radius: .2rem; }
 

@@ -384,9 +384,19 @@ function HallLayoutForm({
         ].join(' ')}
       >
         {painted ? (
-          <span className="leading-none">
+          <span className="inline-flex items-center gap-1 leading-none">
             {isBooking
-              ? isReserved ? '×' : isManuallySelected ? '✓' : col
+              ? (
+                <>
+                  <span aria-hidden="true">{SEAT_MARK[seatType]}</span>
+                  <span className="tabular-nums">{col}</span>
+                  {seatState !== 'available' && (
+                    <span className="cinema-seat-state-mark" aria-hidden="true">
+                      {isReserved ? '×' : isManuallySelected ? '✓' : '✦'}
+                    </span>
+                  )}
+                </>
+              )
               : isPicker
                 ? seatLabel
                 : SEAT_MARK[seatType]}
@@ -447,7 +457,7 @@ function HallLayoutForm({
                   active ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-slate-900' : ''
                 }`}
               >
-                <Icon name={opt.icon} className="text-base" />
+                <Icon name={opt.icon} className="text-base" aria-hidden="true" />
                 {opt.label}
               </button>
             )
@@ -508,12 +518,15 @@ function HallLayoutForm({
 
         {isBooking ? (
           <ul className="cinema-seat-legend" aria-label="Chú thích ghế">
-            <li><span className="cinema-seat" data-seat-state="available" aria-hidden="true" />Ghế trống</li>
+            {SEAT_TYPE_OPTIONS.map(({ value, label }) => (
+              <li key={value}>
+                <span className="cinema-seat" data-seat-type={value} data-seat-state="available" aria-hidden="true">{SEAT_MARK[value]}</span>
+                {label}
+              </li>
+            ))}
             <li><span className="cinema-seat" data-seat-state="selected" aria-hidden="true">✓</span>Đã chọn</li>
             <li><span className="cinema-seat" data-seat-state="reserved" aria-hidden="true">×</span>Đã đặt</li>
-            <li><span className="cinema-seat" data-seat-state="suggested" aria-hidden="true" />Gợi ý</li>
-            <li><span className="cinema-seat" data-seat-type={SEAT_TYPE.VIP} data-seat-state="available" aria-hidden="true" />VIP</li>
-            <li><span className="cinema-seat" data-seat-type={SEAT_TYPE.COUPLE} data-seat-state="available" aria-hidden="true" />Ghế đôi</li>
+            <li><span className="cinema-seat" data-seat-state="suggested" aria-hidden="true">✦</span>Gợi ý</li>
           </ul>
         ) : isPicker ? (
           <div className="mt-4 flex flex-wrap justify-center gap-4 text-sm text-slate-400">

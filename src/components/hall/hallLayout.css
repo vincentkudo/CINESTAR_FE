@@ -53,19 +53,19 @@
   border-bottom-left-radius: 0;
 }
 
-:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='STANDARD'] {
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool, .cinema-seat)[data-seat-type='STANDARD'] {
   --hall-seat-ink: #083344;
   --hall-seat-fill: linear-gradient(160deg, #85f2df, #42c8bc);
   --hall-seat-edge: #15968e;
 }
 
-:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='VIP'] {
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool, .cinema-seat)[data-seat-type='VIP'] {
   --hall-seat-ink: #452900;
   --hall-seat-fill: linear-gradient(160deg, #ffe899, #ffbd4b);
   --hall-seat-edge: #b97709;
 }
 
-:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool)[data-seat-type='COUPLE'] {
+:is(.hall-layout-seat, .hall-layout-legend span, .hall-layout-tool, .cinema-seat)[data-seat-type='COUPLE'] {
   --hall-seat-ink: #4c154e;
   --hall-seat-fill: linear-gradient(160deg, #f7c4ff, #e695ea);
   --hall-seat-edge: #af55b6;
