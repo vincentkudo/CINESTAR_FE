@@ -13,7 +13,7 @@ import { resolveMediaUrl } from '../../utils/mediaUrl'
 import {
   BOOKING_DRAFT_STORAGE_KEY,
   BOOKING_RESULT_STORAGE_KEY,
-  MOMO_PAYMENT_METHOD,
+  ONLINE_PAYMENT_METHOD,
   MOVIE_FALLBACK,
   appendStaffSellQuery,
   formatCurrency,
@@ -531,7 +531,7 @@ function Payment() {
           promotionCode: appliedPromotionCode,
           appliedPromotion,
         }),
-        paymentMethod: MOMO_PAYMENT_METHOD.code,
+        paymentMethod: paymentSession?.paymentMethod || ONLINE_PAYMENT_METHOD.code,
         staffSellMode,
       })
       removeJsonStorage(BOOKING_DRAFT_STORAGE_KEY)
@@ -585,7 +585,7 @@ function Payment() {
       action={{
         label: submitting
           ? 'Đang tạo đơn…'
-          : staffSellMode ? 'Tạo đơn cho khách' : 'Tiếp tục với MoMo',
+          : staffSellMode ? 'Tạo đơn cho khách' : 'Tiếp tục thanh toán',
         icon: 'lock',
         disabled: submitting || applyingPromotion || ensuringPromotionBooking,
         onClick: handleConfirmPayment,
@@ -704,12 +704,12 @@ function Payment() {
           <section className="cinema-panel cinema-step-panel" aria-labelledby="checkout-method-title">
             <h2 id="checkout-method-title" className="cinema-section-title">Phương thức thanh toán</h2>
             <div className="cinema-box-note cinema-payment-method">
-              <Icon name={MOMO_PAYMENT_METHOD.icon} aria-hidden="true" />
+              <Icon name={ONLINE_PAYMENT_METHOD.icon} aria-hidden="true" />
               <div>
-                <strong>{MOMO_PAYMENT_METHOD.label}</strong>
+                <strong>{ONLINE_PAYMENT_METHOD.label}</strong>
                 <p className="cinema-muted">{staffSellMode
-                  ? 'Khách quét mã MoMo hoặc nhân viên xác nhận thanh toán tại quầy trên màn kết quả.'
-                  : 'Tiếp tục để tạo phiên MoMo. Bạn sẽ thấy mã QR hoặc liên kết thanh toán ở màn tiếp theo.'}</p>
+                  ? 'Tạo đơn để khách mở cổng thanh toán trên màn kết quả.'
+                  : 'Tiếp tục để tạo phiên thanh toán. Bạn sẽ thấy mã QR hoặc liên kết thanh toán ở màn tiếp theo.'}</p>
               </div>
             </div>
           </section>

@@ -65,18 +65,20 @@ export function formatFilmGenresLabel(film) {
 }
 
 /** Phương thức thanh toán mặc định (hiển thị). */
-export const MOMO_PAYMENT_METHOD = {
-  id: 'MOMO',
-  code: 'MOMO',
-  label: 'MoMo',
-  description: 'Thanh toán qua ví MoMo',
+export const ONLINE_PAYMENT_METHOD = {
+  id: 'ONLINE',
+  code: 'ONLINE',
+  label: 'Thanh toán trực tuyến',
+  description: 'Thanh toán qua cổng thanh toán',
   icon: 'account_balance_wallet',
 }
 
 export function formatPaymentMethodLabel(code) {
   const normalized = String(code || '').trim().toUpperCase()
-  if (!normalized || normalized.startsWith('MOMO')) return MOMO_PAYMENT_METHOD.label
-  return String(code).trim() || MOMO_PAYMENT_METHOD.label
+  if (normalized.startsWith('MOMO')) return 'MoMo'
+  if (normalized === 'VNPAY') return 'VNPAY'
+  if (!normalized || normalized === ONLINE_PAYMENT_METHOD.code) return ONLINE_PAYMENT_METHOD.label
+  return String(code).trim() || ONLINE_PAYMENT_METHOD.label
 }
 
 export function getPaymentPayUrl(session) {

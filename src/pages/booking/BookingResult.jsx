@@ -113,7 +113,7 @@ function BookingResultContent({ bookingId, counterSale }) {
   }, [deadline, status.canPay])
 
   const showExpired = status.canPay && holdExpired
-  const canComplete = staffSellMode && status.canPay && !showExpired && Boolean(bookingId)
+  const canComplete = staffSellMode && paymentSession?.paymentMethod !== 'VNPAY' && status.canPay && !showExpired && Boolean(bookingId)
   const payUrl = status.canPay && !showExpired ? getPaymentPayUrl(paymentSession) : ''
   const pricing = resolveCheckoutPricing(booking, paymentSession, checkoutContext)
   const hasOrder = Boolean(booking || paymentSession)
@@ -175,7 +175,7 @@ function BookingResultContent({ bookingId, counterSale }) {
               <div className="cinema-step-actions cinema-step-actions--inline">
                 {payUrl && (
                   <a href={payUrl} target="_blank" rel="noreferrer" className="cinema-action">
-                    Thanh toán MoMo · {formatCurrency(pricing.payableAmount)}
+                    Thanh toán trực tuyến · {formatCurrency(pricing.payableAmount)}
                     <Icon name="open_in_new" aria-hidden="true" />
                   </a>
                 )}

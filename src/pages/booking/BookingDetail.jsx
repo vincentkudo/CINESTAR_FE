@@ -111,7 +111,7 @@ function BookingDetailContent({ id }) {
                   <div className="cinema-step-actions cinema-step-actions--inline">
                     {payUrl && (
                       <a className="cinema-action" href={payUrl} target="_blank" rel="noreferrer">
-                        Thanh toán MoMo <Icon name="open_in_new" aria-hidden="true" />
+                        Thanh toán trực tuyến <Icon name="open_in_new" aria-hidden="true" />
                       </a>
                     )}
                     {showCancel && (
