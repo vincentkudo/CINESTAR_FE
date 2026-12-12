@@ -19,6 +19,7 @@ import {
   readAuthUser,
   readJsonStorage,
   resolveCheckoutPricing,
+  resolveOnlinePaymentDeadlineMs,
   resolveReservationDeadlineMs,
 } from './bookingData'
 import { buildTicketPriceRows, mergeVerifiedPaymentSession, resolveTicketState } from './bookingPresentation'
@@ -32,7 +33,7 @@ function getResultMessage({ confirmed, needsReview, waiting, refund, closed }, h
   return ['Thanh toán đơn đặt vé', 'Hoàn tất thanh toán trong thời gian giữ ghế để xác nhận vé.']
 }
 
-function BookingResultContent({ bookingId, counterSale }) {
+function BookingResultContent({ bookingId, counterSale, vnpayReportedSuccess }) {
   const toast = useToast()
   const [cachedResult] = useState(() => {
     const saved = readJsonStorage(BOOKING_RESULT_STORAGE_KEY)
@@ -103,7 +104,10 @@ function BookingResultContent({ bookingId, counterSale }) {
     setPaymentSession,
   })
 
-  const deadline = checkoutDeadline ?? resolveReservationDeadlineMs({ booking, paymentSession })
+  const onlinePayment = !staffSellMode || paymentSession?.paymentMethod === 'VNPAY'
+  const deadline = onlinePayment
+    ? resolveOnlinePaymentDeadlineMs({ booking, paymentSession, checkoutDeadline })
+    : checkoutDeadline ?? resolveReservationDeadlineMs({ booking, paymentSession })
   useEffect(() => {
     if (!deadline || !status.canPay) return undefined
     const tick = () => setHoldExpired(Date.now() >= deadline)
@@ -112,13 +116,20 @@ function BookingResultContent({ bookingId, counterSale }) {
     return () => window.clearInterval(timer)
   }, [deadline, status.canPay])
 
+  const verifyingPayment = vnpayReportedSuccess && !status.paid && !status.refund
+    && paymentSession?.status !== 'FAILED'
+  const visibleStatus = verifyingPayment
+    ? { ...status, payment: { label: 'Đang xác minh thanh toán', tone: 'pending', icon: 'schedule' } }
+    : status
   const showExpired = status.canPay && holdExpired
   const canComplete = staffSellMode && paymentSession?.paymentMethod !== 'VNPAY' && status.canPay && !showExpired && Boolean(bookingId)
-  const payUrl = status.canPay && !showExpired ? getPaymentPayUrl(paymentSession) : ''
+  const payUrl = status.canPay && !showExpired && !verifyingPayment ? getPaymentPayUrl(paymentSession) : ''
   const pricing = resolveCheckoutPricing(booking, paymentSession, checkoutContext)
   const hasOrder = Boolean(booking || paymentSession)
   const hasPrice = Boolean(booking || paymentSession?.amount != null)
-  const [message, description] = getResultMessage(status, showExpired)
+  const [message, description] = verifyingPayment
+    ? ['Đang xác minh thanh toán', 'CinemaStar đang kiểm tra kết quả với VNPAY và sẽ tự cập nhật trạng thái đơn.']
+    : getResultMessage(status, showExpired)
 
   async function completeAtCounter() {
     if (!canComplete || completing) return
@@ -170,13 +181,12 @@ function BookingResultContent({ bookingId, counterSale }) {
           <section className="cinema-panel cinema-step-panel">
             <h2 className="cinema-section-title">{message}</h2>
             <p className="cinema-muted">{description}</p>
-            <CinemaTicketStatus status={status} announce />
+            <CinemaTicketStatus status={visibleStatus} announce />
             {(payUrl || canComplete) && (
               <div className="cinema-step-actions cinema-step-actions--inline">
                 {payUrl && (
-                  <a href={payUrl} target="_blank" rel="noreferrer" className="cinema-action">
+                  <a href={payUrl} className="cinema-action">
                     Thanh toán trực tuyến · {formatCurrency(pricing.payableAmount)}
-                    <Icon name="open_in_new" aria-hidden="true" />
                   </a>
                 )}
                 {canComplete && (
@@ -186,7 +196,7 @@ function BookingResultContent({ bookingId, counterSale }) {
                 )}
               </div>
             )}
-            {status.canPay && deadline && <ReservationCountdown deadlineMs={deadline} />}
+            {status.canPay && !verifyingPayment && deadline && <ReservationCountdown deadlineMs={deadline} onlinePayment={onlinePayment} />}
           </section>
           <CinemaTicketOverview booking={booking} bookingId={bookingId} confirmed={status.confirmed} />
           <div className="cinema-step-actions cinema-step-actions--inline">
@@ -206,5 +216,14 @@ function BookingResultContent({ bookingId, counterSale }) {
 export default function BookingResult() {
   const [searchParams] = useSearchParams()
   const bookingId = searchParams.get('bookingId')
-  return <BookingResultContent key={bookingId || 'missing'} bookingId={bookingId} counterSale={isStaffSellMode(searchParams)} />
+  const vnpayReportedSuccess = searchParams.get('vnp_ResponseCode') === '00'
+    && searchParams.get('vnp_TransactionStatus') === '00'
+  return (
+    <BookingResultContent
+      key={bookingId || 'missing'}
+      bookingId={bookingId}
+      counterSale={isStaffSellMode(searchParams)}
+      vnpayReportedSuccess={vnpayReportedSuccess}
+    />
+  )
 }

@@ -110,8 +110,8 @@ function BookingDetailContent({ id }) {
                 {(payUrl || showCancel) && (
                   <div className="cinema-step-actions cinema-step-actions--inline">
                     {payUrl && (
-                      <a className="cinema-action" href={payUrl} target="_blank" rel="noreferrer">
-                        Thanh toán trực tuyến <Icon name="open_in_new" aria-hidden="true" />
+                      <a className="cinema-action" href={payUrl}>
+                        Thanh toán trực tuyến
                       </a>
                     )}
                     {showCancel && (

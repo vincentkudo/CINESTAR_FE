@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../../components'
 import { formatCountdownFromMs } from './bookingData'
 
-function ReservationCountdown({ deadlineMs }) {
+function ReservationCountdown({ deadlineMs, onlinePayment = false }) {
   const [remainingMs, setRemainingMs] = useState(() =>
     Math.max(0, Number(deadlineMs || 0) - Date.now()),
   )
@@ -17,24 +17,25 @@ function ReservationCountdown({ deadlineMs }) {
 
   const expired = remainingMs <= 0
   const label = formatCountdownFromMs(remainingMs)
+  const deadlineLabel = onlinePayment ? 'thanh toán' : 'giữ ghế'
 
   return (
     <div
       className="cinema-reservation-timer"
       role="timer"
-      aria-label={expired ? 'Đã hết thời gian giữ ghế' : `Còn ${label} để thanh toán`}
+      aria-label={expired ? `Đã hết thời gian ${deadlineLabel}` : `Còn ${label} để thanh toán`}
     >
       <p>
         <Icon name="timer" aria-hidden="true" />
-        Thời gian còn lại
+        {onlinePayment ? 'Thời gian thanh toán còn lại' : 'Thời gian còn lại'}
       </p>
       <strong data-expired={expired || undefined}>
         {label}
       </strong>
       <span>
         {expired
-          ? 'Đã hết thời gian giữ ghế. Vui lòng đặt vé lại.'
-          : 'Hoàn tất thanh toán trước khi hết thời gian giữ ghế.'}
+          ? `Đã hết thời gian ${deadlineLabel}. Vui lòng đặt vé lại.`
+          : (onlinePayment ? 'Hoàn tất thanh toán trước khi hết thời gian trên.' : 'Hoàn tất thanh toán trước khi hết thời gian giữ ghế.')}
       </span>
     </div>
   )

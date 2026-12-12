@@ -192,6 +192,19 @@ export function resolveReservationDeadlineMs({ booking, paymentSession, secondsT
   return getReservationDeadlineMs(booking)
 }
 
+/** VNPAY stops accepting payment one minute before the seat hold ends. */
+export function resolveOnlinePaymentDeadlineMs({ booking, paymentSession, checkoutDeadline } = {}) {
+  const paymentDeadline = parseDateTimeMs(paymentSession?.expiresAt)
+  const holdDeadline = checkoutDeadline ?? parseDateTimeMs(booking?.reservedUntil)
+
+  if (paymentDeadline != null) {
+    return holdDeadline == null ? paymentDeadline : Math.min(paymentDeadline, holdDeadline)
+  }
+
+  if (holdDeadline != null) return holdDeadline - 60 * 1000
+  return getReservationDeadlineMs(booking)
+}
+
 export function formatCountdownFromMs(ms) {
   const totalSec = Math.max(0, Math.ceil(Number(ms || 0) / 1000))
   const minutes = Math.floor(totalSec / 60)

@@ -35,10 +35,12 @@ async function uploadRequest(url, { method = 'GET', body, headers = {}, signal }
       ...headers,
     },
   })
+  if (response.status === 204) return null
   const payload = await parseResponse(response)
   if (!payload?.success) {
     throw {
       status: response.status,
+      retryAfter: Number(response.headers.get('Retry-After')),
       message: payload?.message || 'Upload thất bại',
       code: payload?.code,
       raw: payload,
@@ -113,6 +115,18 @@ export async function completeVideoUpload(sessionId) {
   return uploadRequest(videoCompleteUrl(sessionId), { method: 'POST' })
 }
 
+async function waitForUploadSlot(request, deadline) {
+  while (true) {
+    try {
+      return await request()
+    } catch (error) {
+      if (error?.status !== 429 || Date.now() >= deadline) throw error
+      const delayMs = Math.max(1, error.retryAfter || 2) * 1000 + Math.random() * 500
+      await new Promise(resolve => setTimeout(resolve, delayMs))
+    }
+  }
+}
+
 /**
  * Upload video theo flow chunked của upload-service.
  * @returns {Promise<string>} public URL (`data.file.url`)
@@ -134,29 +148,20 @@ export async function uploadVideoFile(file, { onProgress } = {}) {
   }
 
   const totalChunks = Math.ceil(file.size / chunkSize)
-  let nextChunk = 0
+  const deadline = Date.now() + 2 * 60 * 60 * 1000
   let uploadedBytes = 0
-
-  const controller = new AbortController()
-  const uploadNextChunks = async () => {
-    while (!controller.signal.aborted && nextChunk < totalChunks) {
-      const index = nextChunk++
-      const start = index * chunkSize
-      const chunk = file.slice(start, start + chunkSize)
-      try {
-        await uploadVideoChunk(sessionId, index, chunk, { signal: controller.signal })
-      } catch (error) {
-        controller.abort(error)
-        return
-      }
-      uploadedBytes += chunk.size
-      onProgress?.(Math.min(99, (uploadedBytes / file.size) * 100))
-    }
+  for (let index = 0; index < totalChunks; index += 1) {
+    const start = index * chunkSize
+    const chunk = file.slice(start, start + chunkSize)
+    await waitForUploadSlot(async () => {
+      await uploadRequest(uploadPath(`videos/sessions/${sessionId}/slot`), { method: 'POST' })
+      await uploadVideoChunk(sessionId, index, chunk)
+    }, deadline)
+    uploadedBytes += chunk.size
+    onProgress?.(Math.min(99, (uploadedBytes / file.size) * 100))
   }
 
-  await Promise.all(Array.from({ length: Math.min(totalChunks, 3) }, uploadNextChunks))
-  if (controller.signal.aborted) throw controller.signal.reason
-  const complete = await completeVideoUpload(sessionId)
+  const complete = await waitForUploadSlot(() => completeVideoUpload(sessionId), deadline)
   const url = complete?.file?.url
   if (!url) {
     throw { message: 'Upload xong nhưng không nhận được URL video từ server' }
