@@ -11,6 +11,7 @@ import {
 } from '../../components'
 import { buildFilmsSearchBody, deleteFilm, isExpiredFilmSearchCursor, searchFilms } from '../../api/film'
 import { MOVIE_STATUS_OPTIONS } from '../../constants/movieStatusOptions'
+import { readCurrentUserRole } from '../../constants/userRoleLabels'
 
 const PAGE_SIZE = 12
 
@@ -185,12 +186,19 @@ function MovieManagement() {
               Quản lý danh sách phim, trạng thái và thông tin chi tiết
             </Text>
           </div>
-          <Link to="/management/movies/create">
-            <Button className="px-6 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-primary/30">
-              <Icon name="add" />
-              Tạo phim mới
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {readCurrentUserRole() === 'ADMIN' && (
+              <Link to="/management/movies/imports" className="cinema-secondary-action">
+                Phim chờ duyệt
+              </Link>
+            )}
+            <Link to="/management/movies/create">
+              <Button className="px-6 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-primary/30">
+                <Icon name="add" />
+                Tạo phim mới
+              </Button>
+            </Link>
+          </div>
         </header>
 
         <section className="surface-panel p-6 mb-8">

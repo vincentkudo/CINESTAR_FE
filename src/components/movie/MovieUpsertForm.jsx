@@ -53,7 +53,7 @@ function filmToFormData(film) {
     language: film.language || '',
     duration: film.duration != null ? String(film.duration) : '',
     description: film.description || '',
-    ageRating: film.ageRating || 'RATING_1',
+    ageRating: film.ageRating ?? 'RATING_1',
     status: film.status || 'NOW_SHOWING',
     trailerUrl: film.trailer || '',
     posterUrl: film.poster || '',
@@ -90,7 +90,27 @@ function formatDateTime(value) {
  * - `mode`: `create` | `edit` | `view`
  * - `filmId`: bắt buộc với `edit` và `view` — gọi GET `/films/:id` khi mount.
  */
-function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
+function ImportedCatalogNames({ value, manual }) {
+  const names = [...new Set(value.split(/[,;]/).map(name => name.trim()).filter(Boolean))]
+  if (!names.length) return null
+
+  return (
+    <div className="surface-inset rounded-lg p-3">
+      <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
+        {manual ? 'Đang dùng các mục đã chọn' : 'Dữ liệu từ nguồn'}
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {names.map(name => (
+          <li key={name} className="max-w-full break-words rounded-md border border-primary/20 px-2.5 py-1 text-sm">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function MovieUpsertForm({ mode = 'create', filmId, initialFilm, importedCatalog, onCreate = createFilm, onCancel, onSubmitted }) {
   const toast = useToast()
   const isCreate = mode === 'create'
   const isEdit = mode === 'edit'
@@ -169,7 +189,9 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
   useEffect(() => {
     if (isCreate) {
       setDetail(null)
-      setFormData({ ...EMPTY_FORM })
+      for (const type of initialFilm?.types ?? []) mergeTypeOption(type.id, type.name, type.name)
+      for (const actor of initialFilm?.actors ?? []) mergeActorOption(actor.id, actor.name, actor.name)
+      setFormData(filmToFormData(initialFilm))
       setSubmitting(false)
       return undefined
     }
@@ -212,7 +234,7 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
       cancelled = true
       controller.abort()
     }
-  }, [isCreate, filmId, toast, onCancel, mergeTypeOption, mergeActorOption])
+  }, [isCreate, filmId, initialFilm, toast, onCancel, mergeTypeOption, mergeActorOption])
 
   const title = isView ? 'Chi tiết phim' : isEdit ? 'Chỉnh sửa phim' : 'Thêm phim mới'
   const subtitle = isView
@@ -268,7 +290,7 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
             : 'Cập nhật phim thành công',
         )
       } else {
-        data = await createFilm(payload)
+        data = await onCreate(payload)
         toast.success(
           typeof data?.message === 'string' ? data.message : 'Tạo phim thành công',
         )
@@ -390,6 +412,9 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
                         loadingMore={actorLoadingMore}
                       />
                     )}
+                    {importedCatalog?.actors && (
+                      <ImportedCatalogNames value={importedCatalog.actors} manual={formData.actorIds.length > 0} />
+                    )}
                   </div>
                   <div className="flex flex-col gap-2 md:col-span-2">
                     {readOnly ? (
@@ -423,6 +448,9 @@ function MovieUpsertForm({ mode = 'create', filmId, onCancel, onSubmitted }) {
                         loading={typeLoading}
                         loadingMore={typeLoadingMore}
                       />
+                    )}
+                    {importedCatalog?.genres && (
+                      <ImportedCatalogNames value={importedCatalog.genres} manual={formData.typeIds.length > 0} />
                     )}
                   </div>
                   <div className="flex flex-col gap-2">

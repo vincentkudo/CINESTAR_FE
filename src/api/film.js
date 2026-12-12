@@ -8,6 +8,30 @@ const FILMS_CREATE_URL = filmPath('')
 const filmDetailUrl = (id) => filmPath(id)
 const MAX_FILM_CURSOR_PAGES = 50
 
+export async function listFilmImportDrafts({ page, keyword, source, signal }) {
+  const params = new URLSearchParams({ page: String(page), keyword, source })
+  const { url, options } = buildGet(filmPath(`import-drafts?${params}`))
+  const response = await callApi({ url, options: { ...options, signal } })
+  if (!response?.success) throw new Error(response?.message || 'Không tải được phim chờ duyệt.')
+  return response.data
+}
+
+export async function reviewFilmImportDraft(id, action, payload = {}) {
+  const { url, options } = buildPost(filmPath(`import-drafts/${id}/${action}`), payload)
+  const response = await callApi({ url, options })
+  if (!response?.success) {
+    throw Object.assign(new Error(response?.message || 'Không xử lý được bản nháp.'), { code: response?.code })
+  }
+  return response.data
+}
+
+export async function runFilmImport() {
+  const { url, options } = buildPost(filmPath('import-drafts/run'), {})
+  const response = await callApi({ url, options })
+  if (!response?.success) throw new Error(response?.message || 'Không chạy được job lấy phim.')
+  return response.data
+}
+
 export const isExpiredFilmSearchCursor = (error) => error?.code === 'FILM_SEARCH_CURSOR_EXPIRED'
 
 export function buildFilmsSearchBody({

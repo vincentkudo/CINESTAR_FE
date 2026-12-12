@@ -1,5 +1,10 @@
 # Hướng dẫn kỹ thuật frontend CinemaStar
 
+## Quy tắc xác nhận thao tác xóa
+
+- Nút Xóa, Gỡ hoặc Bỏ qua có làm thay đổi dữ liệu phải mở `ConfirmModal` dùng chung và hiển thị tên mục. Chỉ gọi API khi người dùng chọn **Đồng ý**. Áp dụng cho cả nút trong bảng và nút trong màn chi tiết.
+- Nếu màn chi tiết dùng native `dialog`, đóng màn chi tiết trước khi mở `ConfirmModal` để hộp xác nhận nhận được focus và thao tác. Trong lúc gửi yêu cầu, khóa xác nhận để tránh gửi trùng.
+
 ## Đêm điện ảnh, bản đầu (2026-12-05)
 
 - `CinemaPage.jsx` và `cinemaPage.css` quản lý giao diện sáng/tối dùng chung cho trang phim, chọn ghế và các màn xác thực đã refactor. Mặc định theo thiết bị. Sau khi đổi bằng nút trên header, lựa chọn được lưu vào `cinemastar:color-theme`. Các route chưa cập nhật tiếp tục theo giao diện hệ thống.

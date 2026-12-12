@@ -142,7 +142,7 @@ function MovieDetail() {
                     <span>({formatReviewCount(movie.reviewCount)} đánh giá)</span>
                   </p>
                 )}
-                <p className="cinema-detail-description">{movie.description || 'Nội dung phim đang được cập nhật.'}</p>
+                <p className="cinema-detail-description text-justify">{movie.description || 'Nội dung phim đang được cập nhật.'}</p>
                 <div className="cinema-detail-actions">
                   {showBookButton && (
                     <Link className="cinema-action" to={guest ? bookingSignInLink(bookingPath) : bookingPath}>

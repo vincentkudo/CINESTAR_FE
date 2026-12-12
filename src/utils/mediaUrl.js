@@ -10,10 +10,25 @@ export function resolveMediaUrl(url) {
   return raw
 }
 
+const youtubeHosts = new Set([
+  'youtu.be', 'youtube.com', 'www.youtube.com', 'm.youtube.com',
+  'youtube-nocookie.com', 'www.youtube-nocookie.com',
+])
+
+function parseYoutubeUrl(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return null
+  try {
+    const candidate = raw.startsWith('//') ? `https:${raw}` : raw
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(candidate) ? candidate : `https://${candidate}`)
+    return /^https?:$/.test(url.protocol) && youtubeHosts.has(url.hostname) ? url : null
+  } catch {
+    return null
+  }
+}
+
 export function isYoutubeTrailerUrl(url) {
-  const raw = String(url || '').trim()
-  if (!raw) return false
-  return /youtu\.be\//i.test(raw) || /youtube\.com/i.test(raw)
+  return Boolean(parseYoutubeUrl(url))
 }
 
 export function isDirectVideoUrl(url) {
@@ -24,15 +39,13 @@ export function isDirectVideoUrl(url) {
 }
 
 export function getYoutubeEmbedUrl(trailerUrl) {
-  const raw = String(trailerUrl || '').trim()
-  if (!raw) return ''
+  const url = parseYoutubeUrl(trailerUrl)
+  if (!url) return ''
 
-  const short = raw.match(/youtu\.be\/([^?&]+)/i)?.[1]
-  const full = raw.match(/[?&]v=([^?&]+)/i)?.[1]
-  const embed = raw.match(/youtube\.com\/embed\/([^?&]+)/i)?.[1]
-  const id = short || full || embed
-  if (id) {
-    return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`
-  }
-  return ''
+  const id = url.hostname === 'youtu.be' ? url.pathname.slice(1) : (
+    url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)\/?$/)?.[1]
+  )
+  if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return ''
+  const host = url.hostname.endsWith('youtube-nocookie.com') ? 'www.youtube-nocookie.com' : 'www.youtube.com'
+  return `https://${host}/embed/${id}?rel=0&modestbranding=1`
 }

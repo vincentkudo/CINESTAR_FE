@@ -8,6 +8,7 @@ import ForgotPassword from './pages/auth/ForgotPassword'
 import MovieList from './pages/movie/MovieList'
 import MovieDetail from './pages/movie/MovieDetail'
 import MovieManagement from './pages/movie/MovieManagement'
+import MovieImportDrafts from './pages/movie/MovieImportDrafts'
 import MovieCreate from './pages/movie/MovieCreate'
 import MovieEdit from './pages/movie/MovieEdit'
 import CinemaManagement from './pages/cinema/CinemaManagement'
@@ -85,6 +86,11 @@ function App() {
             </RequireRole>
           } />
           <Route path="movies" element={<MovieManagement />} />
+          <Route path="movies/imports" element={
+            <RequireRole allowedRoles={['ADMIN']} fallback="/management/movies">
+              <MovieImportDrafts />
+            </RequireRole>
+          } />
           <Route path="movies/create" element={<MovieCreate />} />
           <Route path="movies/:id/edit" element={<MovieEdit />} />
           <Route

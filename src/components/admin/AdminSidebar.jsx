@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useMatch, useNavigate } from 'react-router-dom'
 import { logout, clearStoredAuth } from '../../api/auth'
 import {
   CINEMA_MANAGEMENT_ROLES,
@@ -15,6 +15,7 @@ const MENU_GROUPS = [
     label: 'Danh mục phim',
     links: [
       { to: '/management/movies', name: 'Phim', icon: 'movie', roles: ['ADMIN'] },
+      { to: '/management/movies/imports', name: 'Phim chờ duyệt', icon: 'fact_check', roles: ['ADMIN'] },
       { to: '/management/film-types', name: 'Thể loại', icon: 'movie_filter' },
       { to: '/management/actors', name: 'Diễn viên', icon: 'person' },
     ],
@@ -54,6 +55,7 @@ function readCurrentUser() {
 export default function AdminSidebar({ theme }) {
   const toast = useToast()
   const navigate = useNavigate()
+  const onFilmImports = Boolean(useMatch('/management/movies/imports'))
   const menuId = useId()
   const menuButton = useRef(null)
   const [open, setOpen] = useState(false)
@@ -126,7 +128,7 @@ export default function AdminSidebar({ theme }) {
                 <ul>
                   {visibleLinks.map(({ to, name, icon }) => (
                     <li key={to}>
-                      <NavLink to={to} onClick={() => setOpen(false)}>
+                      <NavLink to={to} end={onFilmImports && to === '/management/movies'} onClick={() => setOpen(false)}>
                         <Icon name={icon} aria-hidden="true" />
                         <span>{name}</span>
                       </NavLink>
