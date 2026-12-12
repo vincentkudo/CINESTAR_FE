@@ -115,57 +115,148 @@ export async function completeVideoUpload(sessionId) {
   return uploadRequest(videoCompleteUrl(sessionId), { method: 'POST' })
 }
 
-async function waitForUploadSlot(request, deadline) {
+const SESSION_KEY_PREFIX = 'cinemastar.video-upload.'
+const RETRY_WINDOW_MS = 2 * 60 * 60 * 1000
+const FINGERPRINT_BLOCK_SIZE = 8 * 1024 * 1024
+
+async function videoSessionKey(file) {
+  const blockHashes = new Uint8Array(Math.ceil(file.size / FINGERPRINT_BLOCK_SIZE) * 32)
+  for (let offset = 0; offset < file.size; offset += FINGERPRINT_BLOCK_SIZE) {
+    const bytes = await file.slice(offset, offset + FINGERPRINT_BLOCK_SIZE).arrayBuffer()
+    const hash = await crypto.subtle.digest('SHA-256', bytes)
+    blockHashes.set(new Uint8Array(hash), (offset / FINGERPRINT_BLOCK_SIZE) * 32)
+  }
+  const fingerprint = await crypto.subtle.digest('SHA-256', blockHashes)
+  const hex = Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, '0')).join('')
+  return SESSION_KEY_PREFIX + JSON.stringify([BASE_URL, file.name, file.type, hex])
+}
+
+function isInterrupted(error) {
+  return error instanceof TypeError || [408, 500, 502, 503, 504].includes(error?.status)
+}
+
+function retryDelay(error) {
+  const seconds = error?.retryAfter || 2
+  return new Promise(resolve => setTimeout(resolve, Math.max(1, seconds) * 1000 + Math.random() * 500))
+}
+
+async function retryUpload(request, deadline, onStatus, { retryNetwork = true } = {}) {
   while (true) {
     try {
       return await request()
     } catch (error) {
-      if (error?.status !== 429 || Date.now() >= deadline) throw error
-      const delayMs = Math.max(1, error.retryAfter || 2) * 1000 + Math.random() * 500
-      await new Promise(resolve => setTimeout(resolve, delayMs))
+      const queued = error?.status === 429
+      if (Date.now() >= deadline || (!queued && !(retryNetwork && isInterrupted(error)))) throw error
+      onStatus?.(queued ? 'queued' : 'reconnecting')
+      await retryDelay(error)
     }
   }
 }
 
+function isSessionGone(error) {
+  return error?.status === 404 || error?.status === 410
+}
+
+async function restoreVideoSession(key, deadline, onStatus) {
+  let cached
+  try {
+    cached = JSON.parse(localStorage.getItem(key) || 'null')
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    localStorage.removeItem(key)
+    return null
+  }
+  if (!cached?.sessionId || !(cached.chunkSize > 0)) return null
+
+  try {
+    const status = await retryUpload(() => getVideoUploadSessionStatus(cached.sessionId), deadline, onStatus)
+    if (['INITIATED', 'UPLOADING', 'COMPLETING', 'READY'].includes(status.status)) {
+      return { ...cached, status }
+    }
+  } catch (error) {
+    if (!isSessionGone(error)) throw error
+  }
+
+  localStorage.removeItem(key)
+  return null
+}
+
 /**
  * Upload video theo flow chunked của upload-service.
- * @returns {Promise<string>} public URL (`data.file.url`)
+ * @returns {Promise<string>} public URL
  */
-export async function uploadVideoFile(file, { onProgress } = {}) {
-  if (!file) {
-    throw { message: 'Chưa chọn file video' }
+export async function uploadVideoFile(file, { onProgress, onStatus } = {}) {
+  if (!file || file.size === 0) {
+    throw { message: 'Chưa chọn file video hợp lệ' }
   }
-  const contentType = file.type || 'video/mp4'
-  if (!ALLOWED_VIDEO_TYPES.has(contentType)) {
+  if (!ALLOWED_VIDEO_TYPES.has(file.type || 'video/mp4')) {
     throw { message: 'Định dạng video không hỗ trợ (mp4, mov, avi, mkv)' }
   }
 
-  const session = await createVideoUploadSession(file)
-  const sessionId = session?.sessionId
-  const chunkSize = Number(session?.chunkSize)
-  if (!sessionId || !Number.isFinite(chunkSize) || chunkSize <= 0) {
+  onStatus?.('checking')
+  const key = await videoSessionKey(file)
+  const deadline = Date.now() + RETRY_WINDOW_MS
+  const session = await restoreVideoSession(key, deadline, onStatus)
+    ?? await retryUpload(() => createVideoUploadSession(file), deadline, onStatus, { retryNetwork: false })
+  const { sessionId, chunkSize } = session
+  if (!sessionId || !Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
     throw { message: 'Không tạo được phiên upload video' }
   }
 
+  localStorage.setItem(key, JSON.stringify({ sessionId, chunkSize }))
   const totalChunks = Math.ceil(file.size / chunkSize)
-  const deadline = Date.now() + 2 * 60 * 60 * 1000
-  let uploadedBytes = 0
-  for (let index = 0; index < totalChunks; index += 1) {
-    const start = index * chunkSize
-    const chunk = file.slice(start, start + chunkSize)
-    await waitForUploadSlot(async () => {
-      await uploadRequest(uploadPath(`videos/sessions/${sessionId}/slot`), { method: 'POST' })
-      await uploadVideoChunk(sessionId, index, chunk)
-    }, deadline)
-    uploadedBytes += chunk.size
-    onProgress?.(Math.min(99, (uploadedBytes / file.size) * 100))
+  let received = new Set(session.status?.receivedChunks || [])
+  let ready = session.status?.status === 'READY'
+  const updateProgress = () => {
+    let bytes = 0
+    for (const index of received) {
+      bytes += Math.min(chunkSize, file.size - index * chunkSize)
+    }
+    onProgress?.(Math.min(99, bytes / file.size * 100))
   }
+  updateProgress()
 
-  const complete = await waitForUploadSlot(() => completeVideoUpload(sessionId), deadline)
-  const url = complete?.file?.url
-  if (!url) {
-    throw { message: 'Upload xong nhưng không nhận được URL video từ server' }
+  try {
+    for (let index = 0; index < totalChunks && !ready; index += 1) {
+      if (received.has(index)) continue
+      const start = index * chunkSize
+      const chunk = file.slice(start, start + chunkSize)
+      let refreshStatus = false
+
+      await retryUpload(async () => {
+        if (refreshStatus) {
+          const status = await getVideoUploadSessionStatus(sessionId)
+          received = new Set(status.receivedChunks)
+          ready = status.status === 'READY'
+          refreshStatus = false
+          if (ready || received.has(index)) return
+        }
+
+        await uploadRequest(uploadPath('videos/sessions/' + sessionId + '/slot'), { method: 'POST' })
+        onStatus?.('uploading')
+        try {
+          await uploadVideoChunk(sessionId, index, chunk)
+        } catch (error) {
+          refreshStatus = isInterrupted(error)
+          throw error
+        }
+      }, deadline, onStatus)
+
+      received.add(index)
+      updateProgress()
+    }
+
+    const complete = await retryUpload(() => {
+      onStatus?.('completing')
+      return completeVideoUpload(sessionId)
+    }, deadline)
+    const url = complete?.file?.url
+    if (!url) throw { message: 'Upload xong nhưng không nhận được URL video từ server' }
+    localStorage.removeItem(key)
+    onProgress?.(100)
+    return url
+  } catch (error) {
+    if (isSessionGone(error)) localStorage.removeItem(key)
+    throw error
   }
-  onProgress?.(100)
-  return url
 }

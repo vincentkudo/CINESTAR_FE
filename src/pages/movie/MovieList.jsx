@@ -17,7 +17,7 @@ import { AGE_RATING_META, AGE_RATING_OPTIONS } from '../../constants/ageRatingMe
 import {
   MOVIE_LIST_STATUS_OPTIONS,
 } from '../../constants/movieStatusOptions'
-import { isCustomerRole } from '../../constants/userRoleLabels'
+import { isCustomerRole, readCurrentUserRole } from '../../constants/userRoleLabels'
 import { usePublicCinemaOptions } from '../../hooks/usePublicCinemaOptions'
 import { usePagedActorOptions } from '../../hooks/usePagedActorOptions'
 import { usePagedDirectorOptions } from '../../hooks/usePagedDirectorOptions'
@@ -82,7 +82,9 @@ function mapFilmToCardProps(film) {
 
 function MovieList() {
   const toast = useToast()
-  const isCustomer = isCustomerRole()
+  const role = readCurrentUserRole()
+  const isCustomer = isCustomerRole(role)
+  const canFilterByCinema = Boolean(role)
   const [titleSearch, setTitleSearch] = useState('')
   const searchTitle = titleSearch.trim()
   const [filters, setFilters] = useState({
@@ -102,7 +104,7 @@ function MovieList() {
     hasMore: cinemaOptionsHasMore,
     onSearchChange: onCinemaSearchChange,
     onLoadMore: onCinemaLoadMore,
-  } = usePublicCinemaOptions({ enabled: isCustomer, status: 'ACTIVE', includeAll: true })
+  } = usePublicCinemaOptions({ enabled: canFilterByCinema, status: 'ACTIVE', includeAll: true })
   const {
     options: genreOptions,
     hasMore: genreOptionsHasMore,
@@ -158,8 +160,8 @@ function MovieList() {
       return buildFilmsCustomerSearchBody({
         size: PAGE_SIZE,
         title: searchTitle,
-        status: isCustomer ? undefined : filters.status,
-        cinemaId: isCustomer ? cinemaFilter : undefined,
+        status: canFilterByCinema ? undefined : filters.status,
+        cinemaId: canFilterByCinema ? cinemaFilter : undefined,
         showtimeDate: showtimeDateFilter,
         ageRating: ageRatingFilter,
         releaseYear,
@@ -170,7 +172,7 @@ function MovieList() {
       })
     },
     [
-      isCustomer,
+      canFilterByCinema,
       searchTitle,
       cinemaFilter,
       showtimeDateFilter,
@@ -279,7 +281,7 @@ function MovieList() {
   }
 
   const featuredPoster = resolveMediaUrl(featuredFilm?.poster)
-  const listTitle = isCustomer
+  const listTitle = canFilterByCinema
     ? 'Phim tại rạp'
     : STATUS_META[filters.status] || 'Tất cả phim'
 
@@ -318,7 +320,7 @@ function MovieList() {
               />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {isCustomer ? (
+              {canFilterByCinema ? (
                 <SearchableSelect
                   label="Rạp chiếu"
                   name="cinemaFilter"

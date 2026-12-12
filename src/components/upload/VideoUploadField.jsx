@@ -11,6 +11,14 @@ import {
   resolveMediaUrl,
 } from '../../utils/mediaUrl'
 
+const UPLOAD_STATUS_LABELS = {
+  checking: 'Đang kiểm tra file…',
+  queued: 'Đang chờ lượt tải…',
+  reconnecting: 'Mất kết nối · Đang thử tải tiếp…',
+  uploading: 'Đang tải lên…',
+  completing: 'Đang tải lên…',
+}
+
 const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,.mp4,.mov,.avi,.mkv'
 
 function VideoUploadField({
@@ -23,6 +31,7 @@ function VideoUploadField({
   const toast = useToast()
   const inputRef = useRef(null)
   const [uploading, setUploading] = useState(false)
+  const [uploadStatus, setUploadStatus] = useState('checking')
   const [progress, setProgress] = useState(0)
   const [selectedName, setSelectedName] = useState('')
 
@@ -47,6 +56,7 @@ function VideoUploadField({
 
     try {
       const url = await uploadVideoFile(file, {
+        onStatus: setUploadStatus,
         onProgress: (percent) => setProgress(Math.min(100, Math.max(0, percent))),
       })
       onChange?.(url)
@@ -138,7 +148,7 @@ function VideoUploadField({
               disabled={disabled || uploading}
             >
               <Icon name="upload" />
-              {uploading ? 'Đang tải lên...' : hasVideo ? 'Đổi video' : 'Chọn video'}
+              {uploading ? UPLOAD_STATUS_LABELS[uploadStatus] : hasVideo ? 'Đổi video' : 'Chọn video'}
             </Button>
             {hasVideo ? (
               <Button
