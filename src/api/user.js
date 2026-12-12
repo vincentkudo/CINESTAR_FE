@@ -38,11 +38,7 @@ async function putUserProfile(segment, payload) {
   const { url, options } = buildPut(userPath(segment), payload)
   const resp = await callApi({ url, options })
   if (resp?.success) {
-    const data = resp?.data
-    if (data) {
-      persistCurrentUser(data)
-    }
-    return data
+    return resp.data
   }
   throw {
     status: resp?.code || 400,

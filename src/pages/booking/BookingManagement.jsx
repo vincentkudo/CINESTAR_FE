@@ -188,7 +188,7 @@ function BookingManagement() {
     toast,
   ])
 
-  const colSpan = 17
+  const colSpan = 19
 
   return (
     <main className="min-w-0 flex-1 p-6 md:p-8">
@@ -281,6 +281,7 @@ function BookingManagement() {
                 <th className="px-4 py-3 text-sm font-semibold min-w-[100px]">Phòng chiếu</th>
                 <th className="px-4 py-3 text-sm font-semibold">Khách hàng</th>
                 <th className="px-4 py-3 text-sm font-semibold">Ghế</th>
+                <th className="px-4 py-3 text-sm font-semibold whitespace-nowrap">Vé đã bán</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[120px]">Đồ ăn / combo</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[120px]">Mã giảm giá</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[100px]">Giảm giá</th>
@@ -289,6 +290,7 @@ function BookingManagement() {
                 <th className="px-4 py-3 text-sm font-semibold min-w-[120px]">Số tiền</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[140px]">Đặt vé</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[140px]">Thanh toán</th>
+                <th className="px-4 py-3 text-sm font-semibold min-w-[145px]">Vào rạp</th>
                 <th className="px-4 py-3 text-sm font-semibold">Giữ đến</th>
                 <th className="px-4 py-3 text-sm font-semibold">Tạo lúc</th>
               </tr>
@@ -309,7 +311,16 @@ function BookingManagement() {
                 </tr>
               ) : null}
               {!loading
-                ? rows.map((booking) => (
+                ? rows.map((booking) => {
+                  const seatItems = booking.seatItems || []
+                  const admitted = seatItems.filter(seat => seat.checkedInAt).length
+                  const sold = booking.bookingStatus === 'CONFIRMED' && booking.paymentStatus === 'PAID'
+                    ? seatItems.length
+                    : 0
+                  const entryStatus = admitted
+                    ? admitted === seatItems.length ? 'Đã vào rạp' : 'Đã vào một phần'
+                    : 'Chưa vào rạp'
+                  return (
                   <tr
                     key={booking.id}
                     className="cursor-pointer hover:bg-slate-50 dark:hover:bg-primary/5"
@@ -336,6 +347,7 @@ function BookingManagement() {
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-sm">{seatsText(booking)}</td>
+                    <td className="px-4 py-3 text-sm tabular-nums">{sold}</td>
                     <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                       {productsText(booking)}
                     </td>
@@ -384,6 +396,16 @@ function BookingManagement() {
                         {PAYMENT_STATUS_LABEL_VI[booking.paymentStatus] || booking.paymentStatus}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-sm">
+                      {seatItems.length > 0 ? (
+                        <>
+                          <p className="font-medium">{entryStatus}</p>
+                          <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                            {admitted}/{seatItems.length} ghế
+                          </p>
+                        </>
+                      ) : '—'}
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-500">
                       {formatDateTime(booking.reservedUntil)}
                     </td>
@@ -391,7 +413,8 @@ function BookingManagement() {
                       {formatDateTime(booking.timeCreated)}
                     </td>
                   </tr>
-                ))
+                  )
+                })
                 : null}
             </tbody>
           </table>

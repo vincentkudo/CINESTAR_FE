@@ -4,7 +4,7 @@ import { getMyBookingTickets } from '../../api/booking'
 
 const ENTRY_STATUS = {
   CHECKED_IN: 'Đã vào rạp',
-  NO_SHOW: 'Không vào rạp',
+  PARTIALLY_CHECKED_IN: 'Đã soát một số ghế',
   NOT_CHECKED_IN: 'Chưa vào rạp',
 }
 
@@ -38,7 +38,7 @@ export default function BookingTicketCodes({ bookingId }) {
 
   return (
     <section className="cinema-panel cinema-step-panel">
-      <h2 className="cinema-section-title">Mã QR vào rạp</h2>
+      <h2 className="cinema-section-title">Mã QR đặt vé</h2>
       {loading && <p role="status">Đang tải mã QR…</p>}
       {error && (
         <>
@@ -54,7 +54,7 @@ export default function BookingTicketCodes({ bookingId }) {
         {tickets.map(ticket => (
           <figure key={ticket.seatCode} className="rounded-lg border border-slate-400 p-3 text-center">
             {ticket.image && (
-              <img src={ticket.image} alt={`Mã QR ghế ${ticket.seatCode}`} width="224" height="224" />
+              <img src={ticket.image} alt={`Mã QR đặt vé cho ghế ${ticket.seatCode}`} width="224" height="224" />
             )}
             <figcaption className="mt-2">
               <strong>Ghế {ticket.seatCode}</strong>

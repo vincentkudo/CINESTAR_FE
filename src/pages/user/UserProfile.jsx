@@ -370,12 +370,9 @@ function UserProfile() {
         return
       }
       const data = await updateFn(payload)
-      if (data) {
-        setUser(data)
-      } else {
-        const fresh = await getCurrentUser()
-        if (fresh) setUser(fresh)
-      }
+      setUser({ ...user, ...payload, dob: payload.dob ?? user.dob })
+      const fresh = await getCurrentUser().catch(() => null)
+      if (fresh) setUser(fresh)
       toast.success(
         typeof data?.message === 'string'
           ? data.message
