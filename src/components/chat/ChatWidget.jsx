@@ -29,18 +29,46 @@ function formatTime(timestamp) {
 }
 
 const HIDDEN_CHAT_PATHS = new Set(['/login', '/register', '/forgot-password'])
+const CHAT_HIDDEN_KEY = 'cinemastar.chat-launcher-hidden'
 
 function ChatWidget() {
   const { pathname } = useLocation()
   const hideChat = HIDDEN_CHAT_PATHS.has(pathname)
 
   const [open, setOpen] = useState(false)
+  const [launcherHidden, setLauncherHidden] = useState(() => {
+    try {
+      return localStorage.getItem(CHAT_HIDDEN_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
   const [chatUserId, setChatUserId] = useState(() => getCurrentChatUserId())
   const [messages, setMessages] = useState(() => loadChatMessages())
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const listRef = useRef(null)
   const inputRef = useRef(null)
+  const launcherRef = useRef(null)
+  const moveLauncherFocus = useRef(false)
+
+  useEffect(() => {
+    if (moveLauncherFocus.current) {
+      launcherRef.current?.focus()
+      moveLauncherFocus.current = false
+    }
+  }, [launcherHidden])
+
+  function changeLauncherVisibility(hidden) {
+    moveLauncherFocus.current = true
+    setLauncherHidden(hidden)
+    if (hidden) setOpen(false)
+    try {
+      localStorage.setItem(CHAT_HIDDEN_KEY, String(hidden))
+    } catch {
+      // Keep the current setting when browser storage is unavailable.
+    }
+  }
 
   const syncMessagesForCurrentUser = useCallback(() => {
     const id = getCurrentChatUserId()
@@ -137,6 +165,16 @@ function ChatWidget() {
     return null
   }
 
+  if (launcherHidden) {
+    return (
+      <button ref={launcherRef} type="button" onClick={() => changeLauncherVisibility(false)}
+        className="surface-panel fixed right-0 top-1/2 z-[60] grid h-9 w-8 -translate-y-1/2 place-items-center rounded-l-lg rounded-r-none text-primary shadow-sm hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        aria-label="Hiện chatbot" title="Hiện chatbot">
+        <Icon name="chat_bubble_outline" className="text-lg" aria-hidden="true" />
+      </button>
+    )
+  }
+
   return (
     <>
       {open && (
@@ -164,6 +202,15 @@ function ChatWidget() {
                 aria-label="Xóa lịch sử chat"
               >
                 <Icon name="delete_sweep" className="text-lg" />
+              </button>
+              <button
+                type="button"
+                onClick={() => changeLauncherVisibility(true)}
+                className={`rounded-lg p-2 transition ${BOOKING_MUTED} hover:bg-slate-100 dark:hover:bg-slate-800`}
+                title="Ẩn chatbot"
+                aria-label="Ẩn chatbot"
+              >
+                <Icon name="visibility_off" className="text-lg" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -248,10 +295,19 @@ function ChatWidget() {
         </div>
       )}
 
+      <div className="cinema-chat-launcher pointer-events-none fixed bottom-4 right-4 z-[60] flex items-start gap-1.5">
+      {!open && (
+        <button type="button" onClick={() => changeLauncherVisibility(true)}
+          className="surface-panel pointer-events-auto grid h-8 w-8 place-items-center rounded-full shadow-sm hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          aria-label="Ẩn chatbot" title="Ẩn chatbot">
+          <Icon name="visibility_off" className="text-base" aria-hidden="true" />
+        </button>
+      )}
       <button
+        ref={launcherRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="cinema-chat-launcher fixed bottom-4 right-4 z-[60] flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/30 bg-white text-primary shadow-lg shadow-primary/30 transition hover:scale-105 hover:border-primary/50 active:scale-95"
+        className="pointer-events-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-primary/30 bg-white text-primary shadow-lg shadow-primary/30 transition hover:scale-105 hover:border-primary/50 active:scale-95"
         aria-label={open ? 'Thu gọn chat' : 'Mở trợ lý AI CinemaStar'}
         aria-expanded={open}
       >
@@ -261,6 +317,7 @@ function ChatWidget() {
           <BotBubbleIcon className="h-full w-full" />
         )}
       </button>
+      </div>
     </>
   )
 }
