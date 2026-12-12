@@ -1,5 +1,9 @@
-import { getBookingCinemaName, getBookingHallName } from './bookingData'
-import { formatBookingCode, formatTicketShowtime, getBookingSeatLabels } from './bookingPresentation'
+import { formatShowtimeDate, formatShowtimeTime, getBookingCinemaName, getBookingHallName } from './bookingData'
+import { formatBookingCode, getBookingSeatLabels } from './bookingPresentation'
+
+function formatShowtimeDateTime(value) {
+  return [formatShowtimeTime(value), formatShowtimeDate(value)].filter(Boolean).join(' · ')
+}
 
 export default function CinemaTicketOverview({ booking, bookingId, confirmed = false }) {
   const id = booking?.id || bookingId
@@ -15,7 +19,8 @@ export default function CinemaTicketOverview({ booking, bookingId, confirmed = f
           <dd><code>{formatBookingCode(id)}</code></dd>
         </div>
         {venue.length > 0 && <div><dt>Rạp và phòng</dt><dd>{venue.join(' · ')}</dd></div>}
-        {booking?.showtimeStartDateTime && <div><dt>Suất chiếu</dt><dd>{formatTicketShowtime(booking)}</dd></div>}
+        {booking?.showtimeStartDateTime && <div><dt>Bắt đầu</dt><dd>{formatShowtimeDateTime(booking.showtimeStartDateTime)}</dd></div>}
+        {booking?.showtimeEndDateTime && <div><dt>Dự kiến kết thúc</dt><dd>{formatShowtimeDateTime(booking.showtimeEndDateTime)}</dd></div>}
         {seats.length > 0 && <div><dt>Ghế</dt><dd>{seats.join(', ')}</dd></div>}
       </dl>
     </section>
