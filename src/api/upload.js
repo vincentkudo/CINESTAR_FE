@@ -23,11 +23,12 @@ const ALLOWED_VIDEO_TYPES = new Set([
   'video/x-matroska',
 ])
 
-async function uploadRequest(url, { method = 'GET', body, headers = {} } = {}) {
+async function uploadRequest(url, { method = 'GET', body, headers = {}, signal } = {}) {
   const finalUrl = url.startsWith('http') ? url : `${BASE_URL}${url}`
   const response = await fetch(finalUrl, {
     method,
     credentials: 'include',
+    signal,
     body,
     headers: {
       ...buildCookieHeaders(),
@@ -44,17 +45,6 @@ async function uploadRequest(url, { method = 'GET', body, headers = {} } = {}) {
     }
   }
   return payload.data
-}
-
-function splitFileIntoChunks(file, chunkSize) {
-  const chunks = []
-  let start = 0
-  while (start < file.size) {
-    const end = Math.min(start + chunkSize, file.size)
-    chunks.push(file.slice(start, end))
-    start = end
-  }
-  return chunks
 }
 
 /** POST /uploads/images — tối đa 5 file. */
@@ -106,11 +96,12 @@ export async function createVideoUploadSession(file) {
   })
 }
 
-export async function uploadVideoChunk(sessionId, index, chunk) {
+export async function uploadVideoChunk(sessionId, index, chunk, { signal } = {}) {
   return uploadRequest(videoChunkUrl(sessionId, index), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: chunk,
+    signal,
   })
 }
 
@@ -142,17 +133,29 @@ export async function uploadVideoFile(file, { onProgress } = {}) {
     throw { message: 'Không tạo được phiên upload video' }
   }
 
-  const chunks = splitFileIntoChunks(file, chunkSize)
-  for (let index = 0; index < chunks.length; index += 1) {
-    const chunkResult = await uploadVideoChunk(sessionId, index, chunks[index])
-    const percent = Number(chunkResult?.progressPercent)
-    if (Number.isFinite(percent)) {
-      onProgress?.(percent)
-    } else {
-      onProgress?.(((index + 1) / chunks.length) * 100)
+  const totalChunks = Math.ceil(file.size / chunkSize)
+  let nextChunk = 0
+  let uploadedBytes = 0
+
+  const controller = new AbortController()
+  const uploadNextChunks = async () => {
+    while (!controller.signal.aborted && nextChunk < totalChunks) {
+      const index = nextChunk++
+      const start = index * chunkSize
+      const chunk = file.slice(start, start + chunkSize)
+      try {
+        await uploadVideoChunk(sessionId, index, chunk, { signal: controller.signal })
+      } catch (error) {
+        controller.abort(error)
+        return
+      }
+      uploadedBytes += chunk.size
+      onProgress?.(Math.min(99, (uploadedBytes / file.size) * 100))
     }
   }
 
+  await Promise.all(Array.from({ length: Math.min(totalChunks, 3) }, uploadNextChunks))
+  if (controller.signal.aborted) throw controller.signal.reason
   const complete = await completeVideoUpload(sessionId)
   const url = complete?.file?.url
   if (!url) {

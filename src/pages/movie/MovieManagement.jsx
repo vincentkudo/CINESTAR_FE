@@ -284,9 +284,7 @@ function MovieManagement() {
                             >
                               <Icon name="edit" aria-hidden="true" />
                             </Link>
-                            <Button
-                              variant="ghost"
-                              size="sm"
+                            <button type="button"
                               className="management-icon-button management-delete-button"
                               aria-label={`Xóa phim ${film.title || ''}`}
                               title="Xóa phim"
@@ -294,7 +292,7 @@ function MovieManagement() {
                               disabled={deletingId === film.id}
                             >
                               <Icon name="delete" aria-hidden="true" />
-                            </Button>
+                            </button>
                           </div>
                         </td>
                       </tr>
