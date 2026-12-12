@@ -352,3 +352,17 @@ export async function cancelBooking(id) {
     raw: resp,
   }
 }
+
+export async function getMyBookingTickets(bookingId, { signal } = {}) {
+  const { url, options } = buildGet(bookingPath(`${bookingId}/tickets`))
+  const response = await callApi({ url, options: { ...options, signal, cache: 'no-store' } })
+  if (!response?.success) throw new Error(response?.message || 'Không tải được mã QR vé.')
+  return response.data
+}
+
+export async function checkInTicket(scan) {
+  const { url, options } = buildPost(bookingPath('tickets/check-in'), scan)
+  const response = await callApi({ url, options })
+  if (!response?.success) throw new Error(response?.message || 'Chưa xác nhận được kết quả soát vé.')
+  return response.data
+}

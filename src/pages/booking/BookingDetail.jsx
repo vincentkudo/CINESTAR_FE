@@ -6,6 +6,7 @@ import { getBookingById, cancelBooking } from '../../api/booking'
 import { SEAT_TYPE_LABEL_VI } from '../../constants/hallStatusOptions'
 import CinemaOrderSummary from './CinemaOrderSummary'
 import CinemaTicketOverview from './CinemaTicketOverview'
+import BookingTicketCodes from './BookingTicketCodes'
 import CinemaTicketStatus from './CinemaTicketStatus'
 import useBookingUpdates from './useBookingUpdates'
 import {
@@ -123,6 +124,8 @@ function BookingDetailContent({ id }) {
                 )}
               </section>
               <CinemaTicketOverview booking={booking} bookingId={id} confirmed={status.confirmed} />
+              {status.confirmed && ['CUSTOMER', 'USER'].includes(readAuthRole())
+                && <BookingTicketCodes key={id} bookingId={id} />}
 
               {booking && (
                 <>

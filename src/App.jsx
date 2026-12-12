@@ -24,6 +24,7 @@ import BookingHistory from './pages/booking/BookingHistory'
 import BookingAccess from './pages/booking/BookingAccess'
 import BookingDetail from './pages/booking/BookingDetail'
 import BookingManagement from './pages/booking/BookingManagement'
+import TicketCheckIn from './pages/booking/TicketCheckIn'
 import ProductManagement from './pages/product/ProductManagement'
 import ManagementLayout from './components/layout/ManagementLayout'
 import RequireRole from './components/layout/RequireRole'
@@ -78,6 +79,11 @@ function App() {
         <Route path="/booking/result" element={<BookingResult />} />
         <Route path="/management" element={<ManagementLayout />}>
           <Route index element={<ManagementHome />} />
+          <Route path="check-in" element={
+            <RequireRole allowedRoles={['ADMIN', 'MANAGER', 'STAFF']} fallback="/movies">
+              <TicketCheckIn />
+            </RequireRole>
+          } />
           <Route path="movies" element={<MovieManagement />} />
           <Route path="movies/create" element={<MovieCreate />} />
           <Route path="movies/:id/edit" element={<MovieEdit />} />

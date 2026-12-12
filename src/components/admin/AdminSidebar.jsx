@@ -28,6 +28,7 @@ const MENU_GROUPS = [
       { to: '/management/pricing-policies', name: 'Chính sách giá', icon: 'payments' },
       { to: '/booking/showtimes?staffSell=1', name: 'Bán vé tại quầy', icon: 'point_of_sale' },
       { to: '/management/bookings', name: 'Đơn đặt vé', icon: 'receipt_long' },
+      { to: '/management/check-in', name: 'Soát vé', icon: 'qr_code_scanner' },
       { to: '/management/products', name: 'Sản phẩm', icon: 'fastfood' },
     ],
   },
