@@ -89,6 +89,7 @@ export default function MovieImportDrafts() {
   const [result, setResult] = useState(null)
   const [loadedPage, setLoadedPage] = useState(null)
   const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [draft, setDraft] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -133,6 +134,7 @@ export default function MovieImportDrafts() {
     listFilmImportDrafts({ page, keyword, source, signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return
+        setListError('')
         if (typeof data.totalPages === 'number' && page >= Math.max(1, data.totalPages)) {
           setPage(Math.max(0, data.totalPages - 1))
           return
@@ -143,7 +145,9 @@ export default function MovieImportDrafts() {
       })
       .catch(cause => {
         if (controller.signal.aborted) return
-        setError(cause?.message || 'Không tải được phim chờ duyệt.')
+        setListError(/invalid uuid format/i.test(cause?.message || '')
+          ? 'Máy chủ hiện chưa hỗ trợ danh sách phim chờ duyệt.'
+          : 'Không tải được danh sách phim chờ duyệt.')
       })
     return () => controller.abort()
   }, [page, refresh, keyword, source])
@@ -241,7 +245,7 @@ export default function MovieImportDrafts() {
     )
   }
 
-  const loading = loadedPage !== page && !error
+  const loading = loadedPage !== page && !listError
   const totalPages = result?.totalPages ?? (page + 1 + Number(Boolean(result?.hasNext)))
   const items = loadedPage === page ? result?.items ?? [] : []
   const sourceOptions = result?.sources ?? []
@@ -353,8 +357,16 @@ export default function MovieImportDrafts() {
               {!items.length && (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center">
-                    {loading ? <span role="status">Đang tải phim…</span>
-                      : !error && (keyword || source ? 'Không tìm thấy phim phù hợp.' : 'Chưa có phim chờ duyệt.')}
+                    {listError ? (
+                      <div className="flex flex-col items-center gap-3">
+                        <p role="alert">{listError}</p>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => {
+                          setListError('')
+                          setRefresh(value => value + 1)
+                        }}>Thử lại</Button>
+                      </div>
+                    ) : loading ? <span role="status">Đang tải phim…</span>
+                      : (keyword || source ? 'Không tìm thấy phim phù hợp.' : 'Chưa có phim chờ duyệt.')}
                   </td>
                 </tr>
               )}
