@@ -348,7 +348,7 @@ export function getBookingHallName(booking) {
 export function canCancelBooking(booking) {
   if (!booking) return false
   if (booking.bookingStatus === 'CONFIRMED' && booking.paymentStatus === 'PAID') return false
-  return booking.bookingStatus === 'PENDING' || booking.bookingStatus === 'RESERVED'
+  return booking.bookingStatus === 'RESERVED'
 }
 
 export function readAuthUser() {

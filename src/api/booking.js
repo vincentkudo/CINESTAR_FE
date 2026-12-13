@@ -226,7 +226,7 @@ export async function getCheckoutContext(id, { signal } = {}) {
   }
 }
 
-/** QUERY /bookings/me/active/search — đơn PENDING/RESERVED, UNPAID, còn hạn giữ ghế */
+/** QUERY /bookings/me/active/search — đơn RESERVED, UNPAID, còn hạn giữ ghế */
 export async function searchMyActiveBookings(body, { signal } = {}) {
   const { url, options } = buildQuery(BOOKINGS_ME_ACTIVE_SEARCH_URL, body)
   const resp = await callApi({

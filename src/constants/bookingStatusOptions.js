@@ -1,5 +1,4 @@
 export const BOOKING_STATUS_OPTIONS = [
-  { value: 'PENDING', label: 'Đang chờ' },
   { value: 'RESERVED', label: 'Đã giữ ghế' },
   { value: 'CONFIRMED', label: 'Đã xác nhận' },
   { value: 'CANCELLED', label: 'Đã hủy' },
@@ -22,7 +21,6 @@ export const PAYMENT_STATUS_LABEL_VI = Object.fromEntries(
 )
 
 export const BOOKING_STATUS_BADGE_CLASS = {
-  PENDING: 'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-500/20 dark:bg-slate-500/10 dark:text-slate-300',
   RESERVED: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300',
   CONFIRMED: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300',
   CANCELLED: 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300',

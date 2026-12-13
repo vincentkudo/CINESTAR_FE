@@ -139,7 +139,7 @@ function RevenueStatistics() {
 
   const colSpan = useMemo(() => {
     if (isPaymentCinema) return 10
-    if (isBooking) return 8
+    if (isBooking) return 7
     if (isPaymentFilm) return 8
     return 9
   }, [isPaymentCinema, isBooking, isPaymentFilm])
@@ -361,7 +361,6 @@ function RevenueStatistics() {
       return (
         <>
           <th className="px-4 py-3 text-sm font-semibold">Tổng đơn</th>
-          <th className="px-4 py-3 text-sm font-semibold">Chờ</th>
           <th className="px-4 py-3 text-sm font-semibold">Giữ chỗ</th>
           <th className="px-4 py-3 text-sm font-semibold">Xác nhận</th>
           <th className="px-4 py-3 text-sm font-semibold">Hết hạn</th>
@@ -425,7 +424,6 @@ function RevenueStatistics() {
       return (
         <>
           <td className="px-4 py-3">{row.totalBookings ?? 0}</td>
-          <td className="px-4 py-3">{row.pendingCount ?? 0}</td>
           <td className="px-4 py-3">{row.reservedCount ?? 0}</td>
           <td className="px-4 py-3">{row.confirmedCount ?? 0}</td>
           <td className="px-4 py-3">{row.expiredCount ?? 0}</td>
