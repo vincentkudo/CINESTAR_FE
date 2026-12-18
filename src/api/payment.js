@@ -7,8 +7,9 @@ const bookingPromotionsUrl = (bookingId) => paymentPath(`bookings/${bookingId}/p
 const PROMOTION_PREVIEW_URL = paymentPath('promotions/preview')
 
 /** POST /payments/sessions */
-export async function createPaymentSession({ bookingId, idempotencyKey, promotionCode, loyaltyPointsUsed } = {}) {
+export async function createPaymentSession({ bookingId, idempotencyKey, promotionCode, loyaltyPointsUsed, paymentMethod } = {}) {
   const payload = { bookingId }
+  if (paymentMethod) payload.paymentMethod = paymentMethod
   if (idempotencyKey) payload.idempotencyKey = idempotencyKey
   const code = String(promotionCode || '').trim()
   if (code) payload.promotionCode = code

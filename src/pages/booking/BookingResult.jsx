@@ -14,6 +14,7 @@ import {
   formatCurrency,
   formatPaymentMethodLabel,
   getPaymentPayUrl,
+  getPaymentQrCodeUrl,
   isOperatorRole,
   isStaffSellMode,
   readAuthUser,
@@ -104,7 +105,8 @@ function BookingResultContent({ bookingId, counterSale, vnpayReportedSuccess }) 
     setPaymentSession,
   })
 
-  const onlinePayment = !staffSellMode || paymentSession?.paymentMethod === 'VNPAY'
+  const sepay = paymentSession?.paymentMethod === 'SEPAY'
+  const onlinePayment = !staffSellMode || paymentSession?.paymentMethod === 'VNPAY' || sepay
   const deadline = onlinePayment
     ? resolveOnlinePaymentDeadlineMs({ booking, paymentSession, checkoutDeadline })
     : checkoutDeadline ?? resolveReservationDeadlineMs({ booking, paymentSession })
@@ -122,8 +124,10 @@ function BookingResultContent({ bookingId, counterSale, vnpayReportedSuccess }) 
     ? { ...status, payment: { label: 'Đang xác minh thanh toán', tone: 'pending', icon: 'schedule' } }
     : status
   const showExpired = status.canPay && holdExpired
-  const canComplete = staffSellMode && paymentSession?.paymentMethod !== 'VNPAY' && status.canPay && !showExpired && Boolean(bookingId)
-  const payUrl = status.canPay && !showExpired && !verifyingPayment ? getPaymentPayUrl(paymentSession) : ''
+  const canComplete = staffSellMode && !onlinePayment && status.canPay && !showExpired && Boolean(bookingId)
+  const canPayOnline = status.canPay && !showExpired && !verifyingPayment
+  const payUrl = canPayOnline && !sepay ? getPaymentPayUrl(paymentSession) : ''
+  const qrUrl = canPayOnline && sepay ? getPaymentQrCodeUrl(paymentSession) || getPaymentPayUrl(paymentSession) : ''
   const pricing = resolveCheckoutPricing(booking, paymentSession, checkoutContext)
   const hasOrder = Boolean(booking || paymentSession)
   const hasPrice = Boolean(booking || paymentSession?.amount != null)
@@ -182,6 +186,15 @@ function BookingResultContent({ bookingId, counterSale, vnpayReportedSuccess }) 
             <h2 className="cinema-section-title">{message}</h2>
             <p className="cinema-muted">{description}</p>
             <CinemaTicketStatus status={visibleStatus} announce />
+            {qrUrl && (
+              <div className="cinema-box-note">
+                <p>Quét VietQR bằng ứng dụng ngân hàng để chuyển {formatCurrency(pricing.payableAmount)}.</p>
+                <img src={qrUrl} alt="Mã VietQR thanh toán đơn đặt vé" width="240"
+                  style={{ maxWidth: '100%', height: 'auto' }} />
+                <p>Nội dung chuyển khoản <strong>{paymentSession.orderInvoiceNumber}</strong></p>
+                <p className="cinema-muted">Trạng thái vé sẽ tự cập nhật sau khi nhận tiền.</p>
+              </div>
+            )}
             {(payUrl || canComplete) && (
               <div className="cinema-step-actions cinema-step-actions--inline">
                 {payUrl && (

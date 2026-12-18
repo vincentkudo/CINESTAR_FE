@@ -110,11 +110,15 @@ function BookingDetailContent({ id }) {
                 {status.confirmed && <p className="cinema-muted">Xuất trình mã đặt vé bên dưới khi vào rạp.</p>}
                 {(payUrl || showCancel) && (
                   <div className="cinema-step-actions cinema-step-actions--inline">
-                    {payUrl && (
+                    {payUrl && (paymentSession?.paymentMethod === 'SEPAY' ? (
+                      <Link className="cinema-action" to={`/booking/result?bookingId=${id}`}>
+                        Mở VietQR
+                      </Link>
+                    ) : (
                       <a className="cinema-action" href={payUrl}>
                         Thanh toán trực tuyến
                       </a>
-                    )}
+                    ))}
                     {showCancel && (
                       <button className="cinema-secondary-action cinema-cancel-order" type="button" disabled={cancelling} onClick={handleCancel}>
                         {cancelling ? 'Đang hủy…' : 'Hủy đơn'}

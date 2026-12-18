@@ -707,9 +707,6 @@ function Payment() {
               <Icon name={ONLINE_PAYMENT_METHOD.icon} aria-hidden="true" />
               <div>
                 <strong>{ONLINE_PAYMENT_METHOD.label}</strong>
-                <p className="cinema-muted">{staffSellMode
-                  ? 'Tạo đơn để khách mở cổng thanh toán trên màn kết quả.'
-                  : 'Tiếp tục để tạo phiên thanh toán. Bạn sẽ thấy mã QR hoặc liên kết thanh toán ở màn tiếp theo.'}</p>
               </div>
             </div>
           </section>

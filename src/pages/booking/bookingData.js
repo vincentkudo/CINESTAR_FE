@@ -75,13 +75,14 @@ export const ONLINE_PAYMENT_METHOD = {
 
 export function formatPaymentMethodLabel(code) {
   const normalized = String(code || '').trim().toUpperCase()
-  if (normalized.startsWith('MOMO')) return 'MoMo'
   if (normalized === 'VNPAY') return 'VNPAY'
+  if (normalized === 'SEPAY') return 'SePay · VietQR'
   if (!normalized || normalized === ONLINE_PAYMENT_METHOD.code) return ONLINE_PAYMENT_METHOD.label
   return String(code).trim() || ONLINE_PAYMENT_METHOD.label
 }
 
 export function getPaymentPayUrl(session) {
+  if (session?.paymentMethod && !['VNPAY', 'SEPAY', ONLINE_PAYMENT_METHOD.code].includes(session.paymentMethod)) return ''
   return String(session?.payUrl || '').trim()
 }
 
