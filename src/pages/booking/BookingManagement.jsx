@@ -276,7 +276,7 @@ function BookingManagement() {
               <tr className="border-b border-slate-200 bg-slate-50 dark:border-primary/20 dark:bg-background-dark/30">
                 <th className="px-4 py-3 text-sm font-semibold">Mã đơn</th>
                 <th className="px-4 py-3 text-sm font-semibold">Rạp</th>
-                <th className="px-4 py-3 text-sm font-semibold">Phim</th>
+co                <th className="min-w-[224px] px-4 py-3 text-sm font-semibold">Phim</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[160px]">Suất chiếu</th>
                 <th className="px-4 py-3 text-sm font-semibold min-w-[100px]">Phòng chiếu</th>
                 <th className="px-4 py-3 text-sm font-semibold">Khách hàng</th>
@@ -330,7 +330,11 @@ function BookingManagement() {
                     <td className="px-4 py-3 text-sm font-medium">
                       {booking.cinemaName || shortId(booking.cinemaId)}
                     </td>
-                    <td className="px-4 py-3 text-sm font-semibold">{booking.filmTitle || '—'}</td>
+                    <td className="px-4 py-3 text-sm font-semibold">
+                      <p className="line-clamp-2 max-w-[240px] break-words" title={booking.filmTitle || undefined}>
+                        {booking.filmTitle || '—'}
+                      </p>
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       {formatShowtimeRange(booking)}
                     </td>
