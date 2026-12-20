@@ -14,9 +14,10 @@ Task: read the customer question and choose exactly one api_id, or finish if no 
 1. Only choose api_id values that exist in the catalog above, based on the user's role and the API description.
 2. Read the last 10 messages for context.
 3. Pure greetings or thanks -> action=finish, no API.
-4. Do not decide the request body here, only choose the API.
+4. Classify the user's goal as now_showing (a list of films currently playing), showtimes (screening dates or times), or other. Use the question's meaning and relevant conversation context.
 5. Return valid JSON only.
-6. If CUSTOMER, ADMIN, MANAGER, or STAFF asks about showtimes:
+6. For now_showing, choose search_films_customer. A named cinema is a filter for the film list. Set cinema_name only when the user refers to a specific venue and copy only its name. Use null for a generic reference to a cinema. Choose search_cinemas independently only when the goal is to find information about cinemas, such as their locations or addresses.
+7. For showtimes:
    - If a movie title is present but filmId is not yet known, prefer search_films_customer/search_films first. Do not choose search_showtimes.
    - If only cinema/date is present and no movie title is given, prefer search_cinemas or search_films_customer first, then the orchestrator will call search_showtimes_by_film for each matched film.
 """

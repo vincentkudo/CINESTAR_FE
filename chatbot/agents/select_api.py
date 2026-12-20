@@ -20,8 +20,6 @@ class SelectApiAgent(BaseAgent):
         user_role: str = "CUSTOMER",
         history: Sequence[ChatHistoryMessage] | None = None,
     ) -> ApiRouterDecision:
-        if not self.azure_endpoint or not self.azure_api_key:
-            raise RuntimeError("Azure OpenAI is not configured")
 
         system_prompt = build_select_api_system_prompt(user_role)
         user_prompt = build_select_api_user_prompt(

@@ -1,0 +1,15 @@
+services:
+  chatbot:
+    image: dangbahien/cinemastar-chatbot:prod-v5
+    env_file: .env
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      CHATBOT_RELOAD: "false"
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - cinema-shared
+
+networks:
+  cinema-shared:
+    external: true

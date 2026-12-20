@@ -12,6 +12,7 @@ from ..agents import AnswerAgent, CallApiAgent, SelectApiAgent
 from ..api.schemas import (
     ApiCallPlan,
     ApiCallRecord,
+    ApiRouterDecision,
     ChatHistoryMessage,
     ChatResponse,
     SearchFilmsRequestBody,
@@ -585,18 +586,24 @@ def _lookup_films_by_cinema_date_window(
 def _build_customer_showtime_facts(
     question: str,
     *,
+    decision: ApiRouterDecision,
     user_role: str,
     auth_cookie: str | None,
     history: list[ChatHistoryMessage] | None = None,
 ) -> list[ApiCallRecord] | None:
-    normalized = _normalize_text(question)
-    if user_role not in {"CUSTOMER", "ADMIN", "MANAGER", "STAFF"}:
+    if decision.action != "call_api" or user_role not in {"CUSTOMER", "ADMIN", "MANAGER", "STAFF"}:
         return None
-    if not any(token in normalized for token in ("suat chieu", "lich chieu", "co suat", "chieu", "showtime")):
+    now_showing = decision.intent == "now_showing" and decision.api_id == "search_films_customer"
+    if not now_showing and decision.intent != "showtimes":
         return None
     explicit_showtime_date = _extract_showtime_date(question)
-    cinema_keyword = _extract_contextual_cinema_keyword(question, history)
-    film_title = _extract_contextual_film_title(question, history)
+    if now_showing:
+        cinema_keyword = (decision.cinema_name or "").strip() or None
+        film_title = None
+        explicit_showtime_date = explicit_showtime_date or _today_in_vietnam()
+    else:
+        cinema_keyword = _extract_contextual_cinema_keyword(question, history)
+        film_title = _extract_contextual_film_title(question, history)
 
     logger.info(
         "Showtime flow start role={} question={} explicit_date={} cinema_keyword={} film_title={}",
@@ -763,6 +770,8 @@ def _build_customer_showtime_facts(
         len(_response_items(film_record)),
     )
 
+    if now_showing:
+        return facts
     film_items = _response_items(film_record)
     if film_items:
         showtime_records = _lookup_showtimes_by_film_date_window(
@@ -878,8 +887,11 @@ def run_chat(
     facts: list[ApiCallRecord] = []
     finish_reason = "agent_finish"
 
+    router = _select_api_agent.select(question=q, user_role=role, history=chat_history)
+    logger.info("Router decision: action={} intent={} api_id={}", router.action, router.intent, router.api_id)
     special_facts = _build_customer_showtime_facts(
         q,
+        decision=router,
         user_role=role,
         auth_cookie=auth_cookie,
         history=chat_history,
@@ -894,9 +906,6 @@ def run_chat(
             [fact.api_id for fact in facts],
         )
     else:
-        router = _select_api_agent.select(question=q, user_role=role, history=chat_history)
-        logger.info("Router decision: action={} api_id={}", router.action, router.api_id)
-
         if router.action == "call_api" and router.api_id:
             body_decision = _call_api_agent.build_call(
                 api_id=router.api_id,

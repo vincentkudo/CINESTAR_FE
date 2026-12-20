@@ -46,5 +46,5 @@ def chat_endpoint(body: ChatRequest, request: Request):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Chat request failed")
+        logger.error("Chat request failed: {}", type(exc).__name__)
         raise HTTPException(status_code=503, detail=str(exc)) from exc

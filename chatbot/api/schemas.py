@@ -239,6 +239,11 @@ class ApiRouterDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Literal["call_api", "finish"]
+    intent: Literal["now_showing", "showtimes", "other"] = "other"
+    cinema_name: Optional[str] = Field(
+        default=None,
+        description="Named cinema requested for a now-showing list, or null when no specific cinema was named.",
+    )
     api_id: Optional[str] = Field(
         default=None,
         description="api_id từ danh sách khi action=call_api.",

@@ -19,6 +19,8 @@ class ChatbotSettings(BaseSettings):
     AZURE_OPENAI_ENDPOINT: str = Field(default="", alias="AZURE_OPENAI_ENDPOINT")
     AZURE_OPENAI_API_KEY: str = Field(default="", alias="AZURE_OPENAI_API_KEY")
     AZURE_OPENAI_DEPLOYMENT: str = Field(default="gpt-5.4-mini", alias="AZURE_OPENAI_DEPLOYMENT")
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     CALL_API_LLM_TEMPERATURE: float = Field(default=0.2, alias="CALL_API_LLM_TEMPERATURE")
     CALL_API_LLM_MAX_TOKENS: int = Field(default=800, alias="CALL_API_LLM_MAX_TOKENS")
@@ -32,6 +34,16 @@ class ChatbotSettings(BaseSettings):
         alias="CINEMA_API_BASE_URL",
     )
     CINEMA_API_TIMEOUT: float = Field(default=30.0, alias="CINEMA_API_TIMEOUT")
+
+    @property
+    def llm_provider(self) -> str:
+        return "gemini" if self.GEMINI_API_KEY.strip() else "azure"
+
+    @property
+    def llm_configured(self) -> bool:
+        return self.llm_provider == "gemini" or bool(
+            self.AZURE_OPENAI_API_KEY.strip() and self.AZURE_OPENAI_ENDPOINT.strip()
+        )
 
 
 settings = ChatbotSettings()

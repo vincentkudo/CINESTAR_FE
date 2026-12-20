@@ -23,7 +23,6 @@ def monitor():
         "timestamp": datetime.now(UTC).isoformat(),
         "cinema_api_base_url": settings.CINEMA_API_BASE_URL,
         "cinema_api_configured": bool(settings.CINEMA_API_BASE_URL),
-        "openai_configured": bool(
-            settings.AZURE_OPENAI_API_KEY and settings.AZURE_OPENAI_ENDPOINT
-        ),
+        "llm_provider": settings.llm_provider,
+        "openai_configured": settings.llm_configured,
     }

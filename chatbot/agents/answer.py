@@ -16,8 +16,6 @@ class AnswerAgent(BaseAgent):
         history: Sequence[ChatHistoryMessage] | None = None,
         finish_reason: str | None = None,
     ) -> AnswerLlmResponse:
-        if not self.azure_endpoint or not self.azure_api_key:
-            raise RuntimeError("Azure OpenAI is not configured")
 
         user_prompt = build_answer_user_prompt(
             question,

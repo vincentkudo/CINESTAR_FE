@@ -21,8 +21,6 @@ class CallApiAgent(BaseAgent):
         user_role: str = "CUSTOMER",
         history: Sequence[ChatHistoryMessage] | None = None,
     ) -> ApiCallBodyDecision:
-        if not self.azure_endpoint or not self.azure_api_key:
-            raise RuntimeError("Azure OpenAI is not configured")
 
         api_id = (api_id or "").strip()
         if api_id not in apis_for_role(user_role):
